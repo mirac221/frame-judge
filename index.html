@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>frame-judge</title>
 <meta name="description" content="An Agent Skill where a code-blind critic judges your AI's rendered pages, animations and videos against what you asked for.">
+<meta name="theme-color" content="#f3f0e7">
+<script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -18,6 +20,18 @@
   --pencil: #b02a17;
   --pencil-ink: #fbf8f1;
   --film: #14172b;
+  --film-2: #1d2140;
+  --film-ink: #eceaf4;
+  --film-ink-2: #b9b6cc;
+  --pink: #fd5476;
+  --mint: #dcebd9;
+  --mint-rule: #b5cdb0;
+  --green: #1d6b3e;
+  --green-lit: #8fe0a5;
+  --butter: #f6d65c;
+  --butter-bg: #f7e7a6;
+  --butter-rule: #d9c271;
+
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px;
   --display: "Archivo", "Arial Narrow", sans-serif;
   --body: "IBM Plex Sans", system-ui, sans-serif;
@@ -25,9 +39,12 @@
   --radius: 2px;
   --wrap: 1200px;
   --gutter: 40px;
+  --ease-out: cubic-bezier(.16, .84, .3, 1);
+  --ease-draw: cubic-bezier(.65, 0, .25, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
   margin: 0;
   background: var(--paper);
@@ -37,16 +54,34 @@ body {
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+::selection { background: var(--butter); color: var(--ink); }
+[id] { scroll-margin-top: 88px; }
 
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
 
+/* scroll progress */
+.progress {
+  position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 30;
+  background: linear-gradient(90deg, var(--pencil), var(--pink));
+  transform-origin: 0 50%; transform: scaleX(0);
+  pointer-events: none;
+}
+
 /* header */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--paper);
+  transition: box-shadow 200ms ease-out, background-color 200ms ease-out;
+}
+.topbar.scrolled { box-shadow: 0 1px 0 var(--ink); }
 .top {
   display: flex; align-items: center; justify-content: space-between;
   gap: var(--s5);
-  padding-top: var(--s5); padding-bottom: var(--s5);
+  padding-top: var(--s4); padding-bottom: var(--s4);
   border-bottom: 1px solid var(--ink);
+  transition: border-color 200ms ease-out;
 }
+.topbar.scrolled .top { border-bottom-color: transparent; }
 .mark {
   font: 800 22px/1 var(--display);
   font-stretch: 112%;
@@ -56,10 +91,24 @@ a { color: inherit; }
   min-height: 44px;
 }
 .mark svg { flex: none; }
+.mark .tick { stroke-dasharray: 1; stroke-dashoffset: 0; }
 .top nav { display: flex; align-items: center; gap: var(--s5); font-size: 15px; }
-.top nav a { text-decoration: none; min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; }
-.top nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.ver { font: 500 13px/1 var(--mono); color: var(--ink-2); }
+.top nav a {
+  position: relative;
+  text-decoration: none; min-height: 44px; min-width: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.top nav a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 10px; height: 2px;
+  background: var(--pencil);
+  transform: scaleX(0); transform-origin: right;
+  transition: transform 220ms var(--ease-out);
+}
+.top nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+.ver {
+  font: 500 13px/1 var(--mono); color: var(--ink);
+  background: var(--butter); padding: 4px 6px; border-radius: var(--radius);
+}
 
 /* hero */
 .hero {
@@ -75,23 +124,30 @@ h1 {
   font: 850 76px/0.98 var(--display);
   font-stretch: 78%;
   letter-spacing: -0.015em;
+  isolation: isolate;
 }
-h1 .strike {
-  position: relative;
-  white-space: nowrap;
-}
+h1 .strike { position: relative; white-space: nowrap; transition: color 400ms ease-out 900ms; }
 h1 .strike::after {
   content: "";
   position: absolute; left: -2%; right: -2%; top: 52%;
   height: 6px; background: var(--pencil);
   transform: rotate(-2deg);
+  transform-origin: 0 50%;
+}
+h1 .hl { position: relative; white-space: nowrap; }
+h1 .hl::before {
+  content: "";
+  position: absolute; z-index: -1;
+  left: -0.06em; right: -0.08em; top: 0.5em; bottom: 0.02em;
+  background: var(--butter);
+  transform: skewX(-8deg) rotate(-1deg);
+  transform-origin: 0 50%;
 }
 p, .lede { text-wrap: pretty; }
 .lede {
   margin: var(--s6) 0 0;
   max-width: 34em;
   font-size: 19px;
-  color: var(--ink);
 }
 .actions {
   display: flex; flex-wrap: wrap; align-items: center;
@@ -99,7 +155,7 @@ p, .lede { text-wrap: pretty; }
   margin-top: var(--s6);
 }
 .btn {
-  display: inline-flex; align-items: center; gap: var(--s2);
+  display: inline-flex; align-items: center; gap: var(--s3);
   min-height: 48px;
   padding: 0 var(--s5);
   background: var(--pencil); color: var(--pencil-ink);
@@ -107,16 +163,23 @@ p, .lede { text-wrap: pretty; }
   text-decoration: none;
   border-radius: var(--radius);
   border: 0;
-  transition: background-color 120ms ease-out;
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: background-color 160ms ease-out, transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
-.btn:hover { background: #8e2111; }
-.btn:active { background: #741a0d; }
+.btn .arr { display: inline-block; transition: transform 220ms var(--ease-out); }
+.btn:hover { background: #9a2412; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn:hover .arr { transform: translateY(3px); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 .textlink {
   font-weight: 600;
-  text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px;
-  min-height: 44px; display: inline-flex; align-items: center;
+  text-decoration: none;
+  min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2);
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 10px) / 100% 1px no-repeat;
+  transition: background-size 220ms var(--ease-out);
 }
-.textlink:hover { text-decoration-thickness: 2px; }
+.textlink .arr { transition: transform 220ms var(--ease-out); }
+.textlink:hover { background-size: 100% 2px; }
+.textlink:hover .arr { transform: translateX(4px); }
 
 .sees {
   margin-top: 14px;
@@ -126,29 +189,41 @@ p, .lede { text-wrap: pretty; }
 .sees h2 {
   margin: var(--s4) 0 var(--s2);
   font: 700 15px/1.3 var(--body);
+  display: flex; align-items: center; gap: var(--s2);
 }
+.sees h2::before {
+  content: ""; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--green);
+}
+.sees h2.never::before { background: var(--pencil); }
 .sees ul { list-style: none; margin: 0; padding: 0; }
 .sees li { padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
-.sees .no li { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--pencil); text-decoration-thickness: 2px; }
-.sees .no li span { text-decoration: none; }
+.sees .no li { color: var(--ink-2); position: relative; }
+.sees .no li span { position: relative; }
+.sees .no li span::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 55%; height: 2px;
+  background: var(--pencil);
+  transform-origin: 0 50%;
+}
 
 /* contact sheet figure */
 .sheet { margin: 0 auto; padding-bottom: var(--s9); }
+.sheet-head {
+  display: flex; align-items: baseline; gap: var(--s3);
+  margin: 0 0 var(--s3);
+  font: 600 15px/1.3 var(--mono);
+  color: var(--pencil);
+}
 .sheet-frame {
   position: relative;
   background: var(--film);
   padding: var(--s3);
   border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 8px 8px 0 var(--pink);
 }
-.sheet-frame { overflow: hidden; }
 .shot { position: relative; width: 100%; }
 .shot img { width: 100%; }
-.sheet-head {
-  display: flex; align-items: baseline; gap: var(--s3);
-  margin-bottom: var(--s3);
-  font: 600 15px/1.3 var(--mono);
-  color: var(--pencil);
-}
 .pencil-box {
   position: absolute;
   left: 0.1%; top: 1%; width: 50%; height: 33.5%;
@@ -157,92 +232,147 @@ p, .lede { text-wrap: pretty; }
   transform: rotate(-0.6deg);
   pointer-events: none;
 }
+.playhead {
+  position: absolute;
+  border: 2px solid var(--butter);
+  box-shadow: 0 0 0 1px var(--film), inset 0 0 0 1px var(--film);
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.playhead.on { opacity: 1; }
 .sheet figcaption {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
   gap: var(--s8);
-  margin-top: var(--s4);
+  margin-top: var(--s5);
   font-size: 15px;
   color: var(--ink-2);
 }
-.sheet figcaption .meta { font-family: var(--mono); font-size: 13px; }
+.sheet figcaption .meta { font-family: var(--mono); font-size: 13px; display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.frame-no {
+  font: 500 13px/1 var(--mono);
+  background: var(--film); color: var(--butter);
+  padding: 4px 6px; border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
+}
+.pause {
+  font: 500 13px/1 var(--mono);
+  background: none; border: 1px solid var(--ink-2); color: var(--ink);
+  min-height: 32px; padding: 0 var(--s3);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.pause:hover { background: var(--ink); color: var(--paper); }
+
+/* bands */
+.band { position: relative; }
+.band-film { background: var(--film); color: var(--film-ink); }
+.band-mint { background: var(--mint); }
+.band-butter { background: var(--butter-bg); }
 
 /* sections */
 .sec {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
   gap: var(--s8);
-  padding-top: var(--s8);
+  padding-top: var(--s9);
   padding-bottom: var(--s9);
   border-top: 1px solid var(--ink);
 }
+.band .sec { border-top: 0; }
 .sec > h2 {
   margin: 0;
-  font: 800 34px/1.08 var(--display);
+  font: 800 38px/1.04 var(--display);
   font-stretch: 85%;
   letter-spacing: -0.01em;
 }
+.sec > h2 .num {
+  display: block;
+  font: 500 13px/1 var(--mono);
+  letter-spacing: 0;
+  margin-bottom: var(--s4);
+  color: var(--pencil);
+}
+.band-film .sec > h2 .num { color: var(--pink); }
+.band-mint .sec > h2 .num { color: var(--green); }
 .sec p { margin: 0 0 var(--s4); max-width: 62ch; text-wrap: pretty; }
 .sec p:last-child { margin-bottom: 0; }
 
 /* worked example */
 .run { display: grid; gap: var(--s7); }
 .step-label {
-  display: block;
+  display: inline-block;
   font: 500 13px/1 var(--mono);
-  color: var(--ink-2);
-  margin-bottom: var(--s3);
+  color: var(--film);
+  background: var(--pink);
+  padding: 5px 7px;
+  border-radius: var(--radius);
+  margin-bottom: var(--s4);
 }
 .request {
   margin: 0;
-  font: 600 24px/1.35 var(--body);
+  font: 600 26px/1.35 var(--body);
   max-width: 30em;
+  color: #fff;
 }
 .verdict {
   margin: 0;
   padding-left: var(--s5);
-  border-left: 3px solid var(--ink);
-  font: 700 28px/1.25 var(--display);
+  border-left: 4px solid var(--pink);
+  font: 700 30px/1.22 var(--display);
   font-stretch: 90%;
   max-width: 28em;
+  color: #fff;
 }
-.verdict cite { display: block; margin-top: var(--s3); font: 400 15px/1.5 var(--body); color: var(--ink-2); font-style: normal; }
-.trail { background: var(--film); padding: var(--s2); border-radius: var(--radius); }
-
-.trail-note { margin: var(--s2) 0 0; font-size: 15px; color: var(--ink-2); }
+.verdict mark { background: none; color: var(--pink); }
+.verdict cite { display: block; margin-top: var(--s4); font: 400 15px/1.5 var(--body); color: var(--film-ink-2); font-style: normal; }
+.trail { background: var(--film-2); padding: var(--s2); border-radius: var(--radius); outline: 1px solid #2c3157; }
+.trail-note { margin: var(--s3) 0 0; font-size: 15px; color: var(--film-ink-2); }
 
 /* code */
 pre, code { font-family: var(--mono); }
-code { font-size: 0.92em; background: var(--paper-2); padding: 1px 5px; border-radius: var(--radius); }
-pre {
-  margin: 0;
-  padding: var(--s5);
-  background: var(--ink);
-  color: #ece8dc;
-  font-size: 14px;
-  line-height: 1.6;
-  overflow-x: auto;
-  border-radius: var(--radius);
-}
-pre .ok { color: #9fd6a0; }
-pre .dim { color: #a8a293; }
+code { font-size: 0.92em; background: rgba(27, 26, 23, .08); padding: 1px 5px; border-radius: var(--radius); }
 
 /* asks sample */
-.asks { background: var(--ink); color: #ece8dc; border-radius: var(--radius); padding: var(--s2) var(--s5) var(--s3); font: 400 14px/1.55 var(--mono); }
-.asks-head { margin: var(--s3) 0 var(--s2) !important; color: #a8a293; }
-.ask { display: grid; grid-template-columns: minmax(0, 5fr) 3.5em minmax(0, 6fr); gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid #3a3832; }
-.ask .met { color: #9fd6a0; font-weight: 500; }
-.ask .ev b { font-weight: 500; color: #fff; margin-right: var(--s2); }
-@media (max-width: 640px) {
-  .asks { padding: var(--s1) var(--s4) var(--s2); font-size: 13px; }
-  .ask { grid-template-columns: 3em minmax(0, 1fr); row-gap: var(--s1); column-gap: var(--s2); }
-  .ask .qt { grid-column: 1 / -1; }
-  .ask .ev b { display: block; }
+.asks {
+  background: var(--ink); color: #ece8dc;
+  border-radius: var(--radius);
+  padding: var(--s2) var(--s5) var(--s3);
+  font: 400 14px/1.55 var(--mono);
+  box-shadow: 8px 8px 0 var(--green);
 }
+.asks-head { margin: var(--s3) 0 var(--s2) !important; color: #c9c3b3; display: flex; justify-content: space-between; gap: var(--s4); }
+.asks-head .count { color: var(--green-lit); font-variant-numeric: tabular-nums; }
+.ask { display: grid; grid-template-columns: minmax(0, 5fr) 3.5em minmax(0, 6fr); gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid #3a3832; }
+.ask .met {
+  color: var(--green-lit); font-weight: 500;
+  display: inline-block; justify-self: start;
+}
+.ask .ev b { font-weight: 500; color: #fff; margin-right: var(--s2); }
 
 /* checks list */
 .checks { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s7); }
-.checks div { padding: var(--s4) 0; border-bottom: 1px solid var(--rule); }
+.checks div {
+  position: relative;
+  padding: var(--s4) var(--s3) var(--s4) var(--s5);
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 200ms ease-out;
+}
+.checks div::before {
+  content: ""; position: absolute; left: 0; top: calc(var(--s4) + 8px);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--dot, var(--pencil));
+  transition: transform 220ms var(--ease-out);
+}
+.checks div:nth-child(4n+1) { --dot: var(--pencil); }
+.checks div:nth-child(4n+2) { --dot: var(--green); }
+.checks div:nth-child(4n+3) { --dot: #c79a00; }
+.checks div:nth-child(4n+4) { --dot: var(--pink); }
+.checks div:hover { background: rgba(246, 214, 92, .35); }
+.checks div:hover::before { transform: scale(1.4); }
 .checks dt { font-weight: 600; margin-bottom: var(--s1); }
 .checks dd { margin: 0; color: var(--ink-2); font-size: 16px; }
 
@@ -252,108 +382,165 @@ pre .dim { color: #a8a293; }
   background: var(--ink); color: #ece8dc;
   border-radius: var(--radius);
   margin-bottom: var(--s5);
+  box-shadow: 8px 8px 0 var(--pencil);
 }
-.cmd pre { flex: 1; min-width: 0; background: none; padding: var(--s4) var(--s5); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmd pre {
+  flex: 1; min-width: 0; margin: 0;
+  padding: var(--s4) var(--s5);
+  font-size: 14px; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.cmd pre .pr { color: var(--butter); user-select: none; }
 .copy {
   flex: none;
-  min-width: 88px;
+  min-width: 96px;
   background: none; color: #ece8dc;
   border: 0; border-left: 1px solid #3a3832;
   font: 500 14px/1 var(--mono);
   cursor: pointer;
   border-radius: 0 var(--radius) var(--radius) 0;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 .copy:hover { background: #2c2a25; }
 .copy:active { background: #3a3832; }
-.copy[data-done] { color: #9fd6a0; }
+.copy[data-done] { color: var(--green-lit); }
 table { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: var(--s6); }
-th, td { text-align: left; padding: var(--s3) var(--s4) var(--s3) 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th, td { text-align: left; padding: var(--s3) var(--s4) var(--s3) 0; border-bottom: 1px solid var(--butter-rule); vertical-align: top; }
 th { font-weight: 600; border-bottom-color: var(--ink); }
-td code { white-space: nowrap; }
+tbody tr { transition: background-color 150ms ease-out; }
+tbody tr:hover { background: rgba(255, 255, 255, .45); }
+td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
+.needs { margin-top: var(--s5) !important; color: var(--ink-2); font-size: 15px; }
 
 /* footer */
+.footband { background: var(--ink); color: #d9d4c6; }
 .foot {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s4);
-  padding-top: var(--s5); padding-bottom: var(--s7);
-  border-top: 1px solid var(--ink);
-  font-size: 15px; color: var(--ink-2);
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s4);
+  padding-top: var(--s6); padding-bottom: var(--s6);
+  font-size: 15px;
 }
-.foot { align-items: center; }
-.foot a { color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
+.foot a { color: #fff; min-height: 44px; display: inline-flex; align-items: center; text-decoration-color: var(--pink); text-underline-offset: 5px; }
+.foot a:hover { color: var(--butter); }
+
+/* ---------- motion (only with JS, only without reduced motion) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .js .rise { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out); transition-delay: var(--d, 0ms); }
+  .js .ready .rise { opacity: 1; transform: none; }
+
+  .js h1 .strike::after { transform: rotate(-2deg) scaleX(0); transition: transform 520ms var(--ease-draw) 650ms; }
+  .js .ready h1 .strike::after { transform: rotate(-2deg) scaleX(1); }
+  .js .ready h1 .strike { color: #6d685d; }
+  .js h1 .hl::before { transform: skewX(-8deg) rotate(-1deg) scaleX(0); transition: transform 560ms var(--ease-draw) 1150ms; }
+  .js .ready h1 .hl::before { transform: skewX(-8deg) rotate(-1deg) scaleX(1); }
+
+  .js .mark .tick { stroke-dashoffset: 1; transition: stroke-dashoffset 500ms var(--ease-draw) 300ms; }
+  .js .ready .mark .tick { stroke-dashoffset: 0; }
+
+  .js .sees .no li span::after { transform: scaleX(0); transition: transform 380ms var(--ease-draw); transition-delay: var(--d, 0ms); }
+  .js .sees.in .no li span::after { transform: scaleX(1); }
+
+  .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity 800ms var(--ease-out), transform 800ms var(--ease-out); transition-delay: var(--d, 0ms); }
+  .js .reveal.in { opacity: 1; transform: none; }
+
+  .js .pencil-box { clip-path: inset(0 100% 0 0); transition: clip-path 800ms var(--ease-draw) 450ms; }
+  .js .sheet.in .pencil-box { clip-path: inset(-6px -6px -6px -6px); }
+  .js .sheet-frame { transform: translateY(28px); opacity: 0; transition: transform 900ms var(--ease-out), opacity 900ms var(--ease-out), box-shadow 600ms var(--ease-out) 500ms; box-shadow: 0 0 0 var(--pink); }
+  .js .sheet.in .sheet-frame { transform: none; opacity: 1; box-shadow: 8px 8px 0 var(--pink); }
+
+  .js .trail img { clip-path: inset(0 100% 0 0); transition: clip-path 1400ms steps(8, end) 300ms; }
+  .js .trail.in img { clip-path: inset(0 0 0 0); }
+
+  .js .ask { opacity: 0; transform: translateX(-12px); transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); transition-delay: var(--d, 0ms); }
+  .js .asks.in .ask { opacity: 1; transform: none; }
+  .js .ask .met { transform: scale(1.8) rotate(-8deg); opacity: 0; transition: transform 360ms cubic-bezier(.3, 1.6, .5, 1), opacity 200ms ease-out; transition-delay: calc(var(--d, 0ms) + 380ms); }
+  .js .asks.in .ask .met { transform: none; opacity: 1; }
+}
 
 @media (max-width: 1024px) {
   :root { --gutter: 32px; }
   h1 { font-size: 60px; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: var(--s7); padding-top: var(--s8); }
-  .sheet figcaption { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
-  .sec { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+  .sheet figcaption { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .sec { grid-template-columns: minmax(0, 1fr); gap: var(--s6); padding-top: var(--s8); padding-bottom: var(--s8); }
 }
 @media (max-width: 640px) {
   :root { --gutter: 20px; }
   body { font-size: 16px; }
+  [id] { scroll-margin-top: 72px; }
+  .top { padding-top: var(--s2); padding-bottom: var(--s2); }
+  .top nav { gap: var(--s3); }
   .top nav .hide-sm { display: none; }
   h1 { font-size: 44px; line-height: 1.02; }
   .lede { font-size: 17px; }
   .hero { padding-top: var(--s7); }
   .sheet { padding-bottom: var(--s8); }
-  .sheet-frame { padding: var(--s2); }
-  .pencil-box { border-width: 2px; left: 0.2%; top: 0.4%; width: 99.6%; height: 16.6%; }
+  .sheet-frame { padding: var(--s2); box-shadow: 6px 6px 0 var(--pink); }
+  .pencil-box { left: 0.2%; top: 0.4%; width: 99.6%; height: 16.6%; }
+  .pencil-box { border-width: 2px; }
   .sheet-head { font-size: 14px; }
   .sec { padding-top: var(--s7); padding-bottom: var(--s8); }
-  .sec > h2 { font-size: 28px; }
+  .sec > h2 { font-size: 30px; }
   .request { font-size: 20px; }
   .verdict { font-size: 22px; padding-left: var(--s4); }
+  .asks { padding: var(--s1) var(--s4) var(--s2); font-size: 13px; box-shadow: 6px 6px 0 var(--green); }
+  .ask { grid-template-columns: 3em minmax(0, 1fr); row-gap: var(--s1); column-gap: var(--s2); }
+  .ask .qt { grid-column: 1 / -1; }
+  .ask .ev b { display: block; }
   .checks { grid-template-columns: 1fr; }
+  .cmd { box-shadow: 6px 6px 0 var(--pencil); }
+  .cmd pre { font-size: 13px; padding: var(--s4); }
+  .copy { min-width: 72px; }
   table { font-size: 15px; }
   td code { white-space: normal; word-break: break-all; }
-  pre { font-size: 13px; padding: var(--s4); }
 }
-
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 
-<header class="wrap top">
-  <a class="mark" href="#" aria-label="frame-judge, top of page">
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 14l4.5 4.5L20 8" fill="none" stroke="#b02a17" stroke-width="3.2"/></svg>
-    frame-judge
-  </a>
-  <nav aria-label="Main">
-    <span class="ver hide-sm">v0.7.0</span>
-    <a class="hide-sm" href="#run">A real run</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/mirac221/frame-judge">GitHub</a>
-  </nav>
+<header class="topbar">
+  <div class="wrap top">
+    <a class="mark" href="#" aria-label="frame-judge, top of page">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" fill="none" stroke="currentColor" stroke-width="3"/><path class="tick" pathLength="1" d="M6 14l4.5 4.5L20 8" fill="none" stroke="#b02a17" stroke-width="3.2"/></svg>
+      frame-judge
+    </a>
+    <nav aria-label="Main">
+      <span class="ver hide-sm">v0.7.0</span>
+      <a class="hide-sm" href="#run">A real run</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/mirac221/frame-judge">GitHub</a>
+    </nav>
+  </div>
 </header>
 
 <main>
   <section class="wrap hero">
     <div>
-      <h1>Your AI calls its own work <span class="strike">great</span>. Make it prove it.</h1>
-      <p class="lede">frame-judge is an Agent Skill. Your AI builds the page, animation or video and renders it. Then a second AI judges only what came out on screen, against the words you typed. Every complaint has to point at a real frame, and nothing is called done until the critic passes it.</p>
-      <div class="actions">
-        <a class="btn" href="#install">Install the skill</a>
-        <a class="textlink" href="https://github.com/mirac221/frame-judge">Read the source on GitHub</a>
+      <h1 class="rise">Your AI calls its own work <span class="strike">great</span>. Make it <span class="hl">prove it.</span></h1>
+      <p class="lede rise" style="--d: 120ms">frame-judge is an Agent Skill. Your AI builds the page, animation or video and renders it. Then a second AI judges only what came out on screen, against the words you typed. Every complaint has to point at a real frame, and nothing is called done until the critic passes it.</p>
+      <div class="actions rise" style="--d: 220ms">
+        <a class="btn" href="#install">Install the skill <span class="arr" aria-hidden="true">&#8595;</span></a>
+        <a class="textlink" href="https://github.com/mirac221/frame-judge">Read the source on GitHub <span class="arr" aria-hidden="true">&#8594;</span></a>
       </div>
     </div>
-    <aside class="sees" aria-label="What the critic receives">
+    <aside class="sees rise" style="--d: 320ms" aria-label="What the critic receives">
       <h2>The critic gets</h2>
       <ul>
         <li>Screenshots per device, phone to desktop</li>
         <li>Timestamped filmstrips and motion trails</li>
         <li>Your request, word for word</li>
       </ul>
-      <h2>The critic never gets</h2>
+      <h2 class="never">The critic never gets</h2>
       <ul class="no">
-        <li>The code</li>
-        <li>The builder's reasoning</li>
-        <li>The builder's opinion of its own work</li>
+        <li><span style="--d: 0ms">The code</span></li>
+        <li><span style="--d: 160ms">The builder's reasoning</span></li>
+        <li><span style="--d: 320ms">The builder's opinion of its own work</span></li>
       </ul>
     </aside>
   </section>
 
-  <figure class="wrap sheet">
+  <figure class="wrap sheet" id="sheet">
     <p class="sheet-head"><span aria-hidden="true">&#8600;</span> <span>critic: "a gliding stick figure"</span></p>
     <div class="sheet-frame">
       <div class="shot">
@@ -362,98 +549,213 @@ td code { white-space: nowrap; }
           <img src="media/filmstrip.png" width="1536" height="366" alt="Twelve frames of a stick figure walking, one every 83 milliseconds. Its legs barely change and it slides along the ground.">
         </picture>
         <span class="pencil-box" aria-hidden="true"></span>
+        <span class="playhead" aria-hidden="true"></span>
       </div>
     </div>
     <figcaption>
       <span>What the critic looked at: a walk cycle, one frame every 83 ms. The legs never plant, so the figure slides instead of walking.</span>
-      <span class="meta">filmstrip · 12 frames · 0 to 916 ms</span>
+      <span class="meta">
+        <span>filmstrip · 12 frames · 0 to 916 ms</span>
+        <span class="frame-no" aria-hidden="true">0 ms</span>
+        <button class="pause" type="button" aria-pressed="false" hidden>Pause</button>
+      </span>
     </figcaption>
   </figure>
 
-  <section class="wrap sec" id="run">
-    <h2>One real run</h2>
-    <div class="run">
-      <div>
-        <span class="step-label">The request</span>
-        <p class="request">A dark landing page with no gradients and a walking robot mascot.</p>
+  <div class="band band-film" id="run">
+    <section class="wrap sec">
+      <h2 class="reveal"><span class="num">A real run</span>One real run</h2>
+      <div class="run">
+        <div class="reveal" style="--d: 80ms">
+          <span class="step-label">The request</span>
+          <p class="request">A dark landing page with no gradients and a walking robot mascot.</p>
+        </div>
+        <div class="reveal" style="--d: 80ms">
+          <span class="step-label">What rendered, as a motion trail</span>
+          <div class="trail"><img src="media/trail-bright.png" width="900" height="300" alt="Motion trail of the walk over two seconds: eight evenly spaced copies of the figure, with no planted feet and no bounce."></div>
+          <p class="trail-note">Trail, 0 to 2 s, 8 frames laid over each other. Even spacing, no planted feet, no bounce. Recolored to match the filmstrip and cropped for this page.</p>
+        </div>
+        <div class="reveal" style="--d: 80ms">
+          <span class="step-label">Critic, round 1</span>
+          <blockquote class="verdict">"This is the stock purple-to-blue gradient 'Unlock the power of AI' template. The brief banned gradients and asked for dark everywhere, and the 'robot' is <mark>a gliding stick figure with a mystery pink dot</mark>."<cite>Each finding behind that verdict pointed at specific frames, and a script checked every one before it counted.</cite></blockquote>
+        </div>
       </div>
+    </section>
+  </div>
+
+  <div class="band band-mint">
+    <section class="wrap sec">
+      <h2 class="reveal"><span class="num">The brief</span>Every ask, checked one by one</h2>
       <div>
-        <span class="step-label">What rendered, as a motion trail</span>
-        <div class="trail"><img src="media/trail-bright.png" width="900" height="300" alt="Motion trail of the walk over two seconds: eight evenly spaced copies of the figure, with no planted feet and no bounce."></div>
-        <p class="trail-note">Trail, 0 to 2 s, 8 frames laid over each other. Even spacing, no planted feet, no bounce. Recolored to match the filmstrip and cropped for this page.</p>
+        <p class="reveal" style="--d: 80ms">AI builders rarely fail by building something ugly. They fail by quietly dropping part of what you asked for. So the critic quotes every ask in your request, word for word, and marks it met, partial, missing or contradicted, pointing at the frame that shows it. A script checks each quote against your actual words.</p>
+        <p class="reveal" style="--d: 140ms">From a motion brief built by Claude Haiku and judged by a Sonnet critic, 18 of 18 frames opened, verified from its transcript:</p>
+        <div class="asks" role="table" aria-label="Sample critic output: brief, 8 of 8 asks met">
+          <p class="asks-head"><span>brief</span><span class="count" data-to="8">8/8 asks met</span></p>
+          <div class="ask" role="row" style="--d: 0ms"><span class="qt" role="cell">“staggered by 150ms”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>strip-1-01</b> successive peaks about 165ms apart</span></div>
+          <div class="ask" role="row" style="--d: 260ms"><span class="qt" role="cell">“Each dot squashes when it lands.”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>dense-1-01</b> dot 3 flattening, tiles 1-3</span></div>
+          <div class="ask" role="row" style="--d: 520ms"><span class="qt" role="cell">“the dots must not bounce; they gently fade in and out instead”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>rm-strip-1-01</b> dots stay level and vary only in opacity</span></div>
+        </div>
       </div>
-      <div>
-        <span class="step-label">Critic, round 1</span>
-        <blockquote class="verdict">"This is the stock purple-to-blue gradient 'Unlock the power of AI' template. The brief banned gradients and asked for dark everywhere, and the 'robot' is a gliding stick figure with a mystery pink dot."<cite>Each finding behind that verdict pointed at specific frames, and a script checked every one before it counted.</cite></blockquote>
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <section class="wrap sec">
-    <h2>Every ask, checked one by one</h2>
-    <div>
-      <p>AI builders rarely fail by building something ugly. They fail by quietly dropping part of what you asked for. So the critic quotes every ask in your request, word for word, and marks it met, partial, missing or contradicted, pointing at the frame that shows it. A script checks each quote against your actual words.</p>
-      <p>From a motion brief built by Claude Haiku and judged by a Sonnet critic, 18 of 18 frames opened, verified from its transcript:</p>
-      <div class="asks" role="table" aria-label="Sample critic output: brief, 8 of 8 asks met">
-        <p class="asks-head">brief: 8/8 asks met</p>
-        <div class="ask" role="row"><span class="qt" role="cell">“staggered by 150ms”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>strip-1-01</b> successive peaks about 165ms apart</span></div>
-        <div class="ask" role="row"><span class="qt" role="cell">“Each dot squashes when it lands.”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>dense-1-01</b> dot 3 flattening, tiles 1-3</span></div>
-        <div class="ask" role="row"><span class="qt" role="cell">“the dots must not bounce; they gently fade in and out instead”</span><span class="met" role="cell">met</span><span class="ev" role="cell"><b>rm-strip-1-01</b> dots stay level and vary only in opacity</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap sec">
-    <h2>What gets checked</h2>
+    <h2 class="reveal"><span class="num">Coverage</span>What gets checked</h2>
     <dl class="checks">
-      <div><dt>Phone, tablet and desktop</dt><dd>390, 768 and 1440 px wide, captured screen by screen.</dd></div>
-      <div><dt>States</dt><dd>Hover, open menus and error states you script.</dd></div>
-      <div><dt>The whole animation</dt><dd>Frame-exact capture, with every frame shown around any jump or stall.</dd></div>
-      <div><dt>Motion you can measure</dt><dd>Paths and speed curves, so "linear easing" is a measurement.</dd></div>
-      <div><dt>Contrast and tap targets</dt><dd>Low contrast, small targets and cut-off text are boxed on the frame.</dd></div>
-      <div><dt>A quality bar</dt><dd>Any criterion scored under the bar blocks the pass, even when nothing is broken.</dd></div>
-      <div><dt>Before and after</dt><dd>From round 2, the critic compares old and new frames instead of taking your AI's word.</dd></div>
-      <div><dt>A hard stop</dt><dd>At most 3 review rounds, then you decide.</dd></div>
+      <div class="reveal" style="--d: 0ms"><dt>Phone, tablet and desktop</dt><dd>390, 768 and 1440 px wide, captured screen by screen.</dd></div>
+      <div class="reveal" style="--d: 70ms"><dt>States</dt><dd>Hover, open menus and error states you script.</dd></div>
+      <div class="reveal" style="--d: 140ms"><dt>The whole animation</dt><dd>Frame-exact capture, with every frame shown around any jump or stall.</dd></div>
+      <div class="reveal" style="--d: 210ms"><dt>Motion you can measure</dt><dd>Paths and speed curves, so "linear easing" is a measurement.</dd></div>
+      <div class="reveal" style="--d: 280ms"><dt>Contrast and tap targets</dt><dd>Low contrast, small targets and cut-off text are boxed on the frame.</dd></div>
+      <div class="reveal" style="--d: 350ms"><dt>A quality bar</dt><dd>Any criterion scored under the bar blocks the pass, even when nothing is broken.</dd></div>
+      <div class="reveal" style="--d: 420ms"><dt>Before and after</dt><dd>From round 2, the critic compares old and new frames instead of taking your AI's word.</dd></div>
+      <div class="reveal" style="--d: 490ms"><dt>A hard stop</dt><dd>At most 3 review rounds, then you decide.</dd></div>
     </dl>
   </section>
 
-  <section class="wrap sec" id="install">
-    <h2>Install and run</h2>
-    <div>
-      <p>Send this to your AI: <code>Install this skill: https://github.com/mirac221/frame-judge</code>. Or install it into every agent app on your machine yourself:</p>
-      <div class="cmd">
-        <pre id="cmd">git clone https://github.com/mirac221/frame-judge
-node frame-judge/scripts/install.mjs</pre>
-        <button class="copy" type="button" data-copy="cmd" aria-label="Copy install commands">Copy</button>
+  <div class="band band-butter" id="install">
+    <section class="wrap sec">
+      <h2 class="reveal"><span class="num">Get it</span>Install and run</h2>
+      <div>
+        <p class="reveal" style="--d: 80ms">Send this to your AI: <code>Install this skill: https://github.com/mirac221/frame-judge</code>. Or install it into every agent app on your machine yourself:</p>
+        <div class="cmd reveal" style="--d: 160ms">
+          <pre id="cmd"><span class="pr" aria-hidden="true">$ </span>git clone https://github.com/mirac221/frame-judge
+<span class="pr" aria-hidden="true">$ </span>node frame-judge/scripts/install.mjs</pre>
+          <button class="copy" type="button" data-copy="cmd" aria-label="Copy install commands">Copy</button>
+        </div>
+        <p class="reveal" style="--d: 80ms">It only runs when you call it. Type the command, then what you want built or fixed, for example <code>/frame-judge make me a dark landing page with a walking robot mascot</code>.</p>
+        <table class="reveal" style="--d: 120ms">
+          <thead><tr><th scope="col">App</th><th scope="col">Command</th></tr></thead>
+          <tbody>
+            <tr><td>Claude Code, Cursor, Antigravity</td><td><code>/frame-judge</code></td></tr>
+            <tr><td>Codex</td><td><code>$frame-judge</code></td></tr>
+            <tr><td>ChatGPT</td><td><code>@frame-judge</code></td></tr>
+            <tr><td>Anything else</td><td>"use frame-judge"</td></tr>
+          </tbody>
+        </table>
+        <p class="needs">Needs Node 18+, ffmpeg, and Chrome, Edge or Chromium for web pages. No npm dependencies.</p>
       </div>
-      <p>It only runs when you call it. Type the command, then what you want built or fixed, for example <code>/frame-judge make me a dark landing page with a walking robot mascot</code>.</p>
-      <table>
-        <thead><tr><th scope="col">App</th><th scope="col">Command</th></tr></thead>
-        <tbody>
-          <tr><td>Claude Code, Cursor, Antigravity</td><td><code>/frame-judge</code></td></tr>
-          <tr><td>Codex</td><td><code>$frame-judge</code></td></tr>
-          <tr><td>ChatGPT</td><td><code>@frame-judge</code></td></tr>
-          <tr><td>Anything else</td><td>"use frame-judge"</td></tr>
-        </tbody>
-      </table>
-      <p style="margin-top: var(--s5); color: var(--ink-2); font-size: 15px;">Needs Node 18+, ffmpeg, and Chrome, Edge or Chromium for web pages. No npm dependencies.</p>
-    </div>
-  </section>
+    </section>
+  </div>
 </main>
 
-<footer class="wrap foot">
-  <span>frame-judge is open source under Apache-2.0. Made by mirac221.</span>
-  <a href="https://github.com/mirac221/frame-judge">github.com/mirac221/frame-judge</a>
-</footer>
+<div class="footband">
+  <footer class="wrap foot">
+    <span>frame-judge is open source under Apache-2.0. Made by mirac221.</span>
+    <a href="https://github.com/mirac221/frame-judge">github.com/mirac221/frame-judge</a>
+  </footer>
+</div>
 
 <script>
-document.querySelectorAll('[data-copy]').forEach(function (b) {
-  b.addEventListener('click', function () {
-    var t = document.getElementById(b.dataset.copy).textContent.trim().split(/\n/).join(' && ');
-    var done = function () { b.textContent = 'Copied'; b.setAttribute('data-done', ''); setTimeout(function () { b.textContent = 'Copy'; b.removeAttribute('data-done'); }, 1600); };
-    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var body = document.body;
+
+  // copy button: copies both lines as one command, without the "$ " prompts
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = document.getElementById(b.dataset.copy).cloneNode(true);
+      pre.querySelectorAll('.pr').forEach(function (n) { n.remove(); });
+      var t = pre.textContent.trim().split(/\n/).join(' && ');
+      var done = function () { b.textContent = 'Copied'; b.setAttribute('data-done', ''); setTimeout(function () { b.textContent = 'Copy'; b.removeAttribute('data-done'); }, 1600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+    });
   });
-});
+
+  // entrance
+  requestAnimationFrame(function () { requestAnimationFrame(function () { body.classList.add('ready'); }); });
+
+  // sticky header state + scroll progress
+  var bar = document.querySelector('.progress');
+  var top = document.querySelector('.topbar');
+  var ticking = false;
+  function onScroll() {
+    ticking = false;
+    var max = document.documentElement.scrollHeight - innerHeight;
+    var p = max > 0 ? scrollY / max : 0;
+    bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, p)) + ')';
+    top.classList.toggle('scrolled', scrollY > 8);
+  }
+  addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  // reveal on scroll
+  var targets = document.querySelectorAll('.reveal, .sheet, .trail, .asks, .sees');
+  if (!('IntersectionObserver' in window) || reduce) {
+    targets.forEach(function (el) { el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        if (e.target.classList.contains('asks')) countUp(e.target.querySelector('.count'));
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' });
+    targets.forEach(function (el) { io.observe(el); });
+  }
+  // the hero list strikes through after the entrance
+  setTimeout(function () { document.querySelector('.sees').classList.add('in'); }, reduce ? 0 : 1300);
+
+  function countUp(el) {
+    if (!el) return;
+    var to = +el.dataset.to, start = performance.now(), dur = 900;
+    (function step(now) {
+      var k = Math.min(1, (now - start) / dur);
+      var e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(e * to) + '/' + to + ' asks met';
+      if (k < 1) requestAnimationFrame(step);
+    })(start);
+  }
+
+  // filmstrip playhead: steps through the 12 real frames in order
+  var shot = document.querySelector('.shot');
+  var head = document.querySelector('.playhead');
+  var label = document.querySelector('.frame-no');
+  var pauseBtn = document.querySelector('.pause');
+  var narrow = window.matchMedia('(max-width: 640px)');
+  var times = [0, 83, 166, 250, 333, 416, 500, 583, 666, 750, 833, 916];
+  var i = 0, timer = null, visible = false, paused = false;
+
+  function place(n) {
+    // tile geometry of the two source images, in px
+    var g = narrow.matches
+      ? { W: 764, H: 726, cols: 2, x0: 6, dx: 382, y0: 6, dy: 120, w: 376, h: 114 }
+      : { W: 1536, H: 366, cols: 4, x0: 6, dx: 382, y0: 6, dy: 120, w: 376, h: 114 };
+    var c = n % g.cols, r = Math.floor(n / g.cols);
+    head.style.left = ((g.x0 + c * g.dx) / g.W * 100) + '%';
+    head.style.top = ((g.y0 + r * g.dy) / g.H * 100) + '%';
+    head.style.width = (g.w / g.W * 100) + '%';
+    head.style.height = (g.h / g.H * 100) + '%';
+    label.textContent = times[n] + ' ms';
+  }
+  function tick() { i = (i + 1) % 12; place(i); }
+  function run() {
+    if (timer || paused || !visible || document.hidden) return;
+    head.classList.add('on');
+    timer = setInterval(tick, 240);
+  }
+  function stop() { clearInterval(timer); timer = null; }
+
+  if (!reduce && 'IntersectionObserver' in window) {
+    pauseBtn.hidden = false;
+    place(0);
+    new IntersectionObserver(function (es) {
+      visible = es[0].isIntersecting;
+      visible ? setTimeout(run, 900) : stop();
+    }, { threshold: 0.4 }).observe(shot);
+    document.addEventListener('visibilitychange', function () { document.hidden ? stop() : run(); });
+    narrow.addEventListener('change', function () { place(i); });
+    pauseBtn.addEventListener('click', function () {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Play' : 'Pause';
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      paused ? stop() : run();
+    });
+  } else {
+    label.hidden = true;
+  }
+})();
 </script>
 </body>
 </html>
