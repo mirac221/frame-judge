@@ -663,7 +663,10 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
   });
 
   // entrance
-  requestAnimationFrame(function () { requestAnimationFrame(function () { body.classList.add('ready'); }); });
+  // rAF is paused in background tabs, so a timer makes sure the hero never stays hidden
+  function ready() { body.classList.add('ready'); }
+  requestAnimationFrame(function () { requestAnimationFrame(ready); });
+  setTimeout(ready, 400);
 
   // sticky header state + scroll progress
   var bar = document.querySelector('.progress');
