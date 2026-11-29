@@ -283,13 +283,13 @@ p, .lede { text-wrap: pretty; }
   border-top: 1px solid var(--ink);
 }
 .band .sec { border-top: 0; }
-.sec > h2 {
+.sec > h2, .sec > .stamp-host > h2 {
   margin: 0;
   font: 800 38px/1.04 var(--display);
   font-stretch: 85%;
   letter-spacing: -0.01em;
 }
-.sec > h2 .num {
+.sec h2 .num {
   display: block;
   font: 500 13px/1 var(--mono);
   letter-spacing: 0;
@@ -456,6 +456,94 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
   .js .asks.in .ask .met { transform: none; opacity: 1; }
 }
 
+
+/* stamps */
+.stamp-host { position: relative; align-self: start; }
+.stamp {
+  position: absolute;
+  font: 900 30px/1 var(--display);
+  font-stretch: 100%;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 4px solid currentColor;
+  outline: 2px solid currentColor; outline-offset: 3px;
+  padding: 8px 14px 6px;
+  border-radius: 4px;
+  transform: rotate(-12deg);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 2;
+}
+.stamp small { display: block; font: 600 12px/1 var(--mono); letter-spacing: .08em; margin-bottom: 4px; }
+.h1-host { position: relative; }
+.stamp-revise { color: var(--pencil); right: 2%; bottom: -4px; }
+.stamp-pass { color: var(--green); left: 0; top: calc(100% + 40px); transform: rotate(-8deg); }
+
+/* ticker */
+main { overflow-x: clip; }
+.ticker {
+  background: var(--ink); color: var(--butter);
+  transform: rotate(-1.6deg) scale(1.03);
+  margin: 0 0 -14px; position: relative; z-index: 3;
+  padding: 14px 0;
+  overflow: hidden;
+  border-block: 3px solid var(--pink);
+}
+.ticker-track { display: flex; width: max-content; }
+.ticker-track span {
+  display: inline-flex; align-items: center; gap: 28px; padding-right: 28px;
+  font: 850 30px/1 var(--display); font-stretch: 90%;
+  text-transform: uppercase; letter-spacing: .01em; white-space: nowrap;
+}
+.ticker-track i { font-style: normal; color: var(--pink); font-size: 22px; }
+
+/* verdict words */
+.verdict .w { display: inline-block; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .stamp { opacity: 0; }
+  .js .ready .stamp-revise { animation: stamp 460ms cubic-bezier(.2, .9, .3, 1.25) 1850ms both; }
+  .js .ready .hero { animation: shake 320ms linear 2080ms both; }
+  .js .stamp-host.in .stamp-pass { animation: stamp-pass 460ms cubic-bezier(.2, .9, .3, 1.25) 500ms both; }
+  .js .stamp-host.in { animation: shake 320ms linear 740ms both; }
+  .js .ticker-track { animation: ticker 26s linear infinite; }
+  .js .ticker:hover .ticker-track { animation-play-state: paused; }
+  .js .verdict .w { opacity: 0; transform: translateY(.35em) scale(1.35); filter: blur(4px);
+    transition: opacity 260ms ease-out, transform 360ms cubic-bezier(.2, .9, .3, 1.3), filter 260ms ease-out;
+    transition-delay: calc(var(--i) * 32ms + 200ms); }
+  .js .verdict.in .w { opacity: 1; transform: none; filter: none; }
+}
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(2.8) rotate(-2deg); }
+  55% { opacity: 1; transform: scale(.9) rotate(-13deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-12deg); }
+}
+@keyframes stamp-pass {
+  0% { opacity: 0; transform: scale(2.8) rotate(4deg); }
+  55% { opacity: 1; transform: scale(.9) rotate(-9deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+@keyframes shake {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-5px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, 2px); }
+  80% { transform: translate(2px, -1px); }
+}
+@keyframes ticker { to { transform: translateX(-50%); } }
+@media (max-width: 1024px) {
+  .stamp-pass { left: auto; right: 0; top: -10px; }
+}
+@media (max-width: 640px) {
+  .stamp { font-size: 20px; border-width: 3px; padding: 6px 10px 4px; }
+  .stamp small { font-size: 10px; }
+  .stamp-revise { bottom: auto; top: -62px; right: 0; }
+  .stamp-pass { top: -6px; }
+  .ticker-track span { font-size: 22px; gap: 20px; padding-right: 20px; }
+  .ticker { padding: 10px 0; }
+}
+
 @media (max-width: 1024px) {
   :root { --gutter: 32px; }
   h1 { font-size: 60px; }
@@ -472,14 +560,14 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
   .top nav .hide-sm { display: none; }
   h1 { font-size: 44px; line-height: 1.02; }
   .lede { font-size: 17px; }
-  .hero { padding-top: var(--s7); }
+  .hero { padding-top: 72px; }
   .sheet { padding-bottom: var(--s8); }
   .sheet-frame { padding: var(--s2); box-shadow: 6px 6px 0 var(--pink); }
   .pencil-box { left: 0.2%; top: 0.4%; width: 99.6%; height: 16.6%; }
   .pencil-box { border-width: 2px; }
   .sheet-head { font-size: 14px; }
   .sec { padding-top: var(--s7); padding-bottom: var(--s8); }
-  .sec > h2 { font-size: 30px; }
+  .sec > h2, .sec > .stamp-host > h2 { font-size: 30px; }
   .request { font-size: 20px; }
   .verdict { font-size: 22px; padding-left: var(--s4); }
   .asks { padding: var(--s1) var(--s4) var(--s2); font-size: 13px; box-shadow: 6px 6px 0 var(--green); }
@@ -517,7 +605,10 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
 <main>
   <section class="wrap hero">
     <div>
-      <h1 class="rise">Your AI calls its own work <span class="strike">great</span>. Make it <span class="hl">prove it.</span></h1>
+      <div class="h1-host">
+        <h1 class="rise">Your AI calls its own work <span class="strike">great</span>. Make it <span class="hl">prove it.</span></h1>
+        <span class="stamp stamp-revise" aria-hidden="true"><small>Round 1</small>Revise</span>
+      </div>
       <p class="lede rise" style="--d: 120ms">frame-judge is an Agent Skill. Your AI builds the page, animation or video and renders it. Then a second AI judges only what came out on screen, against the words you typed. Every complaint has to point at a real frame, and nothing is called done until the critic passes it.</p>
       <div class="actions rise" style="--d: 220ms">
         <a class="btn" href="#install">Install the skill <span class="arr" aria-hidden="true">&#8595;</span></a>
@@ -561,6 +652,8 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
       </span>
     </figcaption>
   </figure>
+
+  <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>Code-blind <i>&#10005;</i> Only pixels <i>&#10005;</i> Every ask checked <i>&#10005;</i> Evidence or it didn’t happen <i>&#10005;</i> Max 3 rounds <i>&#10005;</i> No “looks great!” <i>&#10005;</i> </span><span>Code-blind <i>&#10005;</i> Only pixels <i>&#10005;</i> Every ask checked <i>&#10005;</i> Evidence or it didn’t happen <i>&#10005;</i> Max 3 rounds <i>&#10005;</i> No “looks great!” <i>&#10005;</i> </span></div></div>
 
   <div class="band band-film" id="run">
     <section class="wrap sec">
@@ -615,7 +708,10 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
 
   <div class="band band-butter" id="install">
     <section class="wrap sec">
-      <h2 class="reveal"><span class="num">Get it</span>Install and run</h2>
+      <div class="stamp-host">
+        <h2 class="reveal"><span class="num">Get it</span>Install and run</h2>
+        <span class="stamp stamp-pass" aria-hidden="true"><small>Round 3</small>Pass</span>
+      </div>
       <div>
         <p class="reveal" style="--d: 80ms">Send this to your AI: <code>Install this skill: https://github.com/mirac221/frame-judge</code>. Or install it into every agent app on your machine yourself:</p>
         <div class="cmd reveal" style="--d: 160ms">
@@ -683,7 +779,26 @@ td code { white-space: nowrap; background: rgba(27, 26, 23, .1); }
   onScroll();
 
   // reveal on scroll
-  var targets = document.querySelectorAll('.reveal, .sheet, .trail, .asks, .sees');
+  // split the critic's verdict into words for the slam-in
+  var vq = document.querySelector('.verdict');
+  if (vq && !reduce) {
+    var n = 0;
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) {
+          var frag = document.createDocumentFragment();
+          c.textContent.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            var w = document.createElement('span'); w.className = 'w'; w.style.setProperty('--i', n++); w.textContent = part;
+            frag.appendChild(w);
+          });
+          c.parentNode.replaceChild(frag, c);
+        } else if (c.nodeType === 1 && c.tagName !== 'CITE') walk(c);
+      });
+    })(vq);
+  }
+  var targets = document.querySelectorAll('.reveal, .sheet, .trail, .asks, .sees, .verdict, .stamp-host');
   if (!('IntersectionObserver' in window) || reduce) {
     targets.forEach(function (el) { el.classList.add('in'); });
   } else {
