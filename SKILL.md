@@ -4,7 +4,7 @@ description: Command-only. Runs only when the user invokes it by name (/frame-ju
 license: Apache-2.0
 compatibility: "Needs Node 18+ and ffmpeg. Page capture uses Playwright, or with Node 22+ an installed Chrome, Edge or Chromium (no install). Critic: a fresh subagent (Claude Code, Cursor, Codex, ChatGPT desktop, Antigravity) or a sandboxed claude / agy process. Chat apps (claude.ai, ChatGPT web) use relay mode."
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # frame-judge
@@ -39,7 +39,7 @@ It prints the app you're in, what can capture pages (Playwright, or your install
 | Step | What | Who |
 |---|---|---|
 | 0 | Lock the user's request, verbatim | you |
-| 0b | Ask "unsloppy?" and "pick from directions?". If yes, a scout researches the AI defaults to avoid | you, the user, a scout |
+| 0b | Ask "unsloppy?" and "pick from directions?". If yes, two scouts research the defaults to avoid: AIs in general, and your own model | you, the user, two scouts |
 | 1 | Build (or build 2 to 3 directions, and a blind critic picks one) | you, then a critic |
 | 2 | Render and capture: screenshots, audit overlays, frame sheets, motion paths and curves | scripts |
 | 3 | Mechanical self-check: it renders, nothing blank, no runtime errors | you |
@@ -84,19 +84,22 @@ On Claude Code, ask with AskUserQuestion, and put the critic-model question from
 
 - **No:** carry on. Unslop is off by default.
 - **Yes:**
-  1. Run `judge.mjs set unslop on`, then `judge.mjs scout`. It prints a message for a **slop scout**: a fresh subagent with web search that finds out how AIs typically get this kind of request wrong.
-  2. Send the scout that message and nothing else. The same rules as for the critic apply: fresh agent, no fork, nothing added. Use the critic's model if one is set.
-  3. Save its reply, then run `judge.mjs avoid --file <reply>`. That rejects lists without real sources.
+  1. Run `judge.mjs set unslop on`, then `judge.mjs scout --builder-model <the model you run on>`. Name your real model (the id if you know it). If you truly don't know it, pass `unknown`. It prints two messages, one per scout, both fresh subagents with web search:
+     - the **slop scout** finds how AIs in general get this kind of request wrong;
+     - the **model scout** finds what *your* model tends to make for it, compares that with other models, decides which habits matter for this brief, and lists the **over-correction traps**: what "avoiding AI slop" usually turns into.
+  2. Send each scout its message and nothing else, in parallel if you can. The same rules as for the critic apply: fresh agents, no fork, nothing added. Use the critic's model if one is set.
+  3. Save each reply to its own file, then run `judge.mjs avoid --file <slop scout reply> --file <model scout reply>`. That rejects lists without real sources, and a model list without over-correction traps. If one scout fails, save the other and add it later with another `avoid --file`.
 - **No web search available:** tell the user unslop can't run here, and continue without it.
 
 The avoid list lands in `.frame-judge/avoid.md`, and it's included in every review bundle, so the critic checks the work against it too.
 
-"Experimental" because steering away from defaults can push a build toward odd choices, and the scout costs an extra agent run with web searches.
+"Experimental" because steering away from defaults can push a build toward odd choices (that's what the over-correction traps are for), and the scouts cost two extra agent runs with web searches.
 
 ## 1. Build
 
-If unslop is on, read `.frame-judge/avoid.md` first.
-- Design around each pattern. Don't just invert it: the goal is work that fits the brief, not work that's merely different.
+If unslop is on, read `.frame-judge/avoid.md` first, then the "Unslop without the opposite" part of [references/craft.md](references/craft.md).
+- Design around each pattern. Don't invert it: the opposite of a default is the next default, and the critic flags the over-correction traps as hard as the slop.
+- Keep conventions that do a job. Spend boldness on one idea that comes from the brief, and get the rest right quietly.
 - Anything the user explicitly asked for beats the list.
 
 Before building, read the section of [references/craft.md](references/craft.md) for your medium, once per session. It covers what critics flag most: spacing, type, AI-template tells, easing, walk cycles, video pacing.
@@ -303,7 +306,7 @@ Step 6 covers the normal cases: the sandbox, then a subagent. When neither exist
 | `scripts/capture-page.mjs`, `scripts/cdp.mjs` | Page capture: Playwright, or an installed Chrome/Edge over DevTools |
 | `scripts/critic-sandbox.mjs`, `scripts/critic-guard.mjs` | The sandboxed critic (claude or agy), and the guard pinned to the claude critic |
 | `scripts/install.mjs` | Installs the skill and critic agents for every app on the machine; `--zip` builds the chat-app upload |
-| [references/scout-brief.md](references/scout-brief.md) | The slop scout's instructions (unslop mode). The scout reads them itself. |
+| [references/scout-brief.md](references/scout-brief.md), [references/model-scout-brief.md](references/model-scout-brief.md) | The two scouts' instructions (unslop mode). The scouts read them themselves. |
 | [references/critic-brief.md](references/critic-brief.md) | Copied into every bundle as `CRITIC.md`. Don't edit it to go easier on yourself; the gate checks it. |
 | `references/rubric-*.md` | What the critic scores. Copied into bundles automatically. |
 | [references/review.schema.json](references/review.schema.json) | The critic's output format, usable with `--json-schema` / `--output-schema` |

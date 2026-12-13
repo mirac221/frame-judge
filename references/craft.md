@@ -58,6 +58,15 @@ Avoid these unless the brief asks for them:
 - a dark navy background with neon accents by default
 - an animation on every element as it scrolls in
 
+**Unslop without the opposite: keep it satisfying**
+Slop isn't a list of banned shapes. It's a choice nobody made: the default that came out because nothing in the brief pushed back. So the fix isn't the opposite shape, it's making the choice on purpose.
+- **Keep conventions that do a job.** Nav at the top, a plain primary button, a readable column, a familiar close icon. People find things because they know them. Breaking them is a cost, not a style.
+- **Mostly boring-correct, one signature.** Get roughly everything right in a quiet way (spacing scale, type scale, contrast, alignment), then spend boldness on **one** idea that comes from the brief: an unusual layout for the hero product, a colour pulled from the subject, a motion that mirrors what the product does. One strong idea reads as designed; five read as noise.
+- **Satisfying comes from craft, not decoration.** The feeling of "this is nice" mostly comes from things AI output usually skips: tight, even rhythm; a clear jump in scale between headline and body; real content with real specifics; crisp edges; motion with proper easing, quick response to input and a settle at the end. A flat page with great rhythm beats a glowing one with sloppy spacing.
+- **Derive, don't invert.** For each pattern in the avoid list, ask what the brief's content suggests instead. A distro page can show the actual terminal or desktop; a portfolio can lead with the work. That's specific, which is the opposite of slop. "Not purple, so beige" is just the next default.
+- **Don't use slop "a little" on purpose.** If a common pattern is right for the brief (cards for a set of equal items, a gradient because the brand has one), use it and execute it well. That's a convention. Sprinkling in AI tells to make it feel familiar just brings back the look you were avoiding.
+- **Watch the over-correction traps** in `avoid.md`. Steering away from defaults is where odd, hard-to-read choices come from.
+
 ## Motion (UI)
 
 **Purpose first.** Motion should show where something came from, what changed, or where to look. If it does none of these, cut it.

@@ -292,3 +292,44 @@ test('pick: the reason has to cite the winner itself', () => {
   assert.match(r.out, /RERUN_PICK[\s\S]*no valid evidence from the winning variant/);
   s.done();
 });
+
+const scoutList = (heading, n, extra = '') => {
+  let t = `${heading}\n\n${heading === '# Model tells' ? 'Builder model: test-model · Evidence: family · Medium: web · Sources: 3\n' : 'Medium: web · Sources: 3\n'}`;
+  for (let i = 1; i <= n; i++) t += `\n## ${i}. Pattern ${heading.length}-${i}\n- **Looks like:** x\n- **Instead:** y\n- **Sources:** https://example.com/${heading.length}/${i}\n`;
+  return t + extra + '\n## Asked for, so keep it\n- none\n';
+};
+
+test('unslop: two scouts, the model scout needs the builder model and over-correction traps', () => {
+  const s = session();
+  const w = (n, t) => { const f = path.join(s.root, n); fs.writeFileSync(f, t); return f; };
+  assert.equal(s.judge('set', 'unslop', 'on').code, 0);
+  assert.match(s.judge('scout').out, /--builder-model/);
+  const scout = s.judge('scout', '--builder-model', 'test-model');
+  assert.equal(scout.code, 0);
+  assert.match(scout.out, /slop scout[\s\S]*model scout[\s\S]*The builder model is: test-model/);
+  const req = w('a.md', scoutList('# Avoid list', 4));
+  const noTraps = w('b.md', scoutList('# Model tells', 3));
+  assert.match(s.judge('avoid', '--file', noTraps).out, /Over-correction traps/);
+  const model = w('c.md', '```markdown\n' + scoutList('# Model tells', 3, '\n## Over-correction traps\n- **Beige and serif:** z. Sources: https://example.com/t\n') + '```\n');
+  assert.match(s.judge('avoid', '--file', req, '--file', req).out, /same scout/);
+  const r = s.judge('avoid', '--file', req, '--file', model);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /7 patterns and 1 over-correction trap/);
+  const avoid = fs.readFileSync(path.join(s.state, 'avoid.md'), 'utf8');
+  assert.match(avoid, /# Avoid list[\s\S]*# Model tells[\s\S]*Over-correction traps/);
+  assert.match(s.judge('status').out, /builder test-model/);
+  s.done();
+});
+
+test('unslop: lists can arrive one at a time and merge', () => {
+  const s = session();
+  const w = (n, t) => { const f = path.join(s.root, n); fs.writeFileSync(f, t); return f; };
+  s.judge('set', 'unslop', 'on');
+  const first = s.judge('avoid', '--file', w('a.md', scoutList('# Avoid list', 3)));
+  assert.match(first.out, /warning: no model scout list/);
+  const second = s.judge('avoid', '--file', w('b.md', scoutList('# Model tells', 3, '\n## Over-correction traps\n- **Forced brutalism:** z\n')));
+  assert.equal(second.code, 0, second.out);
+  assert.doesNotMatch(second.out, /warning/);
+  assert.match(second.out, /6 patterns/);
+  s.done();
+});
