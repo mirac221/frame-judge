@@ -11,8 +11,8 @@ const HELP = `judge.mjs <command> [options]   (state lives in ./.frame-judge, or
            [--max-rounds 3] [--min-confidence 0.6] [--bar 3] [--critic-model alias] [--unslop] [--force]
   brief    [--add "the user's exact words"]
   set      critic-model | max-rounds | min-confidence | bar | kind | unslop  <value>
-  scout    print the message for the slop scout (unslop mode)
-  avoid    --file <scout reply|->   check and save the scout's avoid list
+  scout    --builder-model <your model>   print the messages for the two scouts (unslop mode)
+  avoid    --file <slop scout reply> --file <model scout reply>   check, merge and save the avoid list
   pick     --variant <capture dir>[,<dir>...] --variant ...   blind side-by-side bundle: a critic picks the strongest direction
   pick-gate --review <file|-> [--transcript auto|<file.jsonl>]   check the pick and record the winner
   bundle   <capture dir|file>... [--include-video] [--force]
@@ -276,38 +276,85 @@ function cmdScout(args) {
   const dir = stateDir(args);
   const ledger = loadLedger(dir);
   if (!ledger.unslop) die('unslop mode is off. If the user wants it: judge.mjs set unslop on');
-  const message = `You are the slop scout. Read ${path.join(REFS, 'scout-brief.md')} and follow it exactly. The user's request is in ${path.join(dir, 'brief.md')}. Search the web, open nothing else on this machine, write no files, and reply with the avoid list only.`;
-  fs.writeFileSync(path.join(dir, 'scout.txt'), message + '\n');
-  console.log('Spawn a FRESH scout subagent that can search the web (no fork, nothing else added), with exactly this message:\n');
-  console.log(message);
-  console.log(`\nSave its reply to a file, then: judge.mjs avoid --file <that file>`);
+  const given = args['builder-model'] !== undefined ? one(args['builder-model']) : ledger.builder_model;
+  if (!given || given === true) die('pass --builder-model with the model YOU (the builder) run on, e.g. --builder-model claude-opus-5-5. If you really don\'t know it: --builder-model unknown');
+  const builder = String(given).replace(/[\r\n`]/g, ' ').trim().slice(0, 80);
+  if (!builder) die('--builder-model is empty');
+  ledger.builder_model = builder;
+  saveLedger(dir, ledger);
+  const brief = path.join(dir, 'brief.md');
+  const request = `You are the slop scout. Read ${path.join(REFS, 'scout-brief.md')} and follow it exactly. The user's request is in ${brief}. Search the web, open nothing else on this machine, write no files, and reply with the avoid list only.`;
+  const model = `You are the model scout. Read ${path.join(REFS, 'model-scout-brief.md')} and follow it exactly. The builder model is: ${builder}. The user's request is in ${brief}. Search the web, open nothing else on this machine, write no files, and reply with the model tells only.`;
+  fs.writeFileSync(path.join(dir, 'scout.txt'), request + '\n');
+  fs.writeFileSync(path.join(dir, 'model-scout.txt'), model + '\n');
+  console.log('Spawn TWO fresh scout subagents that can search the web, in parallel if you can (no fork, nothing else added). Each gets exactly its message.\n');
+  console.log('1) Slop scout: how AIs in general get this request wrong\n');
+  console.log(request);
+  console.log(`\n2) Model scout: what ${builder} itself tends to make, against other models, plus the over-correction traps\n`);
+  console.log(model);
+  console.log('\nSave each reply to its own file, then: judge.mjs avoid --file <slop scout reply> --file <model scout reply>');
+}
+
+const AVOID_PARTS = {
+  request: { heading: /^#\s+Avoid list\s*$/m, file: 'avoid-request.md', label: 'slop scout', min: 3 },
+  model: { heading: /^#\s+Model tells\s*$/m, file: 'avoid-model.md', label: 'model scout', min: 3 },
+};
+
+function parseScoutReply(raw) {
+  let text = raw;
+  const fenced = text.match(/```(?:markdown|md)?\s*\n([\s\S]*?)\n```/);
+  const kindAt = (t) => Object.entries(AVOID_PARTS).map(([k, v]) => [k, t.search(v.heading)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0];
+  let found = kindAt(text);
+  if (fenced && (!found || found[1] > text.indexOf('```'))) { const f = kindAt(fenced[1]); if (f) { text = fenced[1]; found = f; } }
+  if (!found) return { error: 'no "# Avoid list" or "# Model tells" heading in the reply. Run that scout again.' };
+  const [kind, start] = found;
+  text = text.slice(start).trim() + '\n';
+  const part = AVOID_PARTS[kind];
+  const patterns = [...text.matchAll(/^##\s+\d+\.\s+(.+)$/gm)].map((m) => m[1].trim());
+  const urls = new Set(text.match(/https?:\/\/[^\s)>\],]+/g) || []);
+  const problems = [];
+  if (patterns.length < part.min) problems.push(`only ${patterns.length} pattern(s)`);
+  if (urls.size < 2) problems.push(`only ${urls.size} source URL(s); the list has to be researched, not made up`);
+  const withoutInstead = text.split(/^##\s+\d+\.\s+/m).slice(1).filter((s) => !/\*\*Instead:\*\*/.test(s.split(/^##\s/m)[0])).length;
+  if (withoutInstead) problems.push(`${withoutInstead} pattern(s) without an "Instead"`);
+  let traps = 0;
+  if (kind === 'model') {
+    const sec = text.match(/^##\s+Over-correction traps\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m);
+    traps = sec ? (sec[1].match(/^\s*-\s+\S/gm) || []).length : 0;
+    if (!traps) problems.push('no "## Over-correction traps" section with at least one trap');
+    if (!/^Builder model:/m.test(text)) problems.push('no "Builder model:" line');
+  }
+  if (problems.length) return { error: `the ${part.label}'s list isn't usable: ${problems.join('; ')}. Run that scout again.` };
+  return { kind, text, patterns, urls, traps };
 }
 
 function cmdAvoid(args) {
   const dir = stateDir(args);
   const ledger = loadLedger(dir);
-  const src = one(args.file);
-  if (!src || src === true) die('usage: judge.mjs avoid --file <scout reply|->');
-  let text = src === '-' ? readStdin() : readText(path.resolve(String(src)));
-  const fenced = text.match(/```(?:markdown|md)?\s*\n([\s\S]*?)\n```/);
-  if (fenced && !/^#\s+Avoid list/m.test(text.split('```')[0])) text = fenced[1];
-  const start = text.search(/^#\s+Avoid list/m);
-  if (start < 0) die('no "# Avoid list" heading in the reply. Run the scout again.');
-  text = text.slice(start).trim() + '\n';
-  const patterns = [...text.matchAll(/^##\s+\d+\.\s+(.+)$/gm)].map((m) => m[1].trim());
-  const urls = new Set(text.match(/https?:\/\/[^\s)>\]]+/g) || []);
-  const problems = [];
-  if (patterns.length < 3) problems.push(`only ${patterns.length} pattern(s); expected 5 to 10`);
-  if (urls.size < 2) problems.push(`only ${urls.size} source URL(s); the list has to be researched, not made up`);
-  const withoutInstead = text.split(/^##\s+\d+\.\s+/m).slice(1).filter((s) => !/\*\*Instead:\*\*/.test(s.split(/^##\s/m)[0])).length;
-  if (withoutInstead) problems.push(`${withoutInstead} pattern(s) without an "Instead"`);
-  if (problems.length) die(`the avoid list isn't usable: ${problems.join('; ')}. Run the scout again.`);
-  fs.writeFileSync(path.join(dir, 'avoid.md'), text);
-  ledger.avoid = { patterns: patterns.length, sources: urls.size, sha256: sha256(text), saved_at: now() };
+  const srcs = many(args.file);
+  if (!srcs.length) die('usage: judge.mjs avoid --file <slop scout reply|-> [--file <model scout reply>]');
+  const parsed = srcs.map((src) => {
+    const p = parseScoutReply(src === '-' ? readStdin() : readText(path.resolve(String(src))));
+    if (p.error) die(`${src}: ${p.error}`);
+    return p;
+  });
+  const kinds = parsed.map((p) => p.kind);
+  if (new Set(kinds).size !== kinds.length) die('two replies from the same scout. Pass one slop scout reply and one model scout reply.');
+  for (const p of parsed) fs.writeFileSync(path.join(dir, AVOID_PARTS[p.kind].file), p.text);
+  const parts = Object.keys(AVOID_PARTS).filter((k) => exists(path.join(dir, AVOID_PARTS[k].file)));
+  const combined = parts.map((k) => readText(path.join(dir, AVOID_PARTS[k].file)).trim()).join('\n\n---\n\n') + '\n';
+  fs.writeFileSync(path.join(dir, 'avoid.md'), combined);
+  const all = parts.map((k) => parseScoutReply(readText(path.join(dir, AVOID_PARTS[k].file))));
+  const patterns = all.flatMap((p) => p.patterns);
+  const urls = new Set(all.flatMap((p) => [...p.urls]));
+  const traps = all.reduce((n, p) => n + p.traps, 0);
+  ledger.avoid = { patterns: patterns.length, sources: urls.size, traps, parts, sha256: sha256(combined), saved_at: now() };
   saveLedger(dir, ledger);
-  console.log(`frame-judge: saved avoid list with ${patterns.length} patterns from ${urls.size} sources`);
+  console.log(`frame-judge: saved avoid list with ${patterns.length} patterns${traps ? ` and ${traps} over-correction trap(s)` : ''} from ${urls.size} sources (${parts.map((k) => AVOID_PARTS[k].label).join(' + ')})`);
   for (const p of patterns) console.log(`  - ${p}`);
-  console.log('Read .frame-judge/avoid.md before you build, and design around it. It goes to the critic too.');
+  const missing = Object.keys(AVOID_PARTS).filter((k) => !parts.includes(k));
+  if (missing.length) console.log(`  warning: no ${missing.map((k) => AVOID_PARTS[k].label).join(' or ')} list yet. Add it with judge.mjs avoid --file <reply>; until then the build only avoids half of it.`);
+  console.log('Read .frame-judge/avoid.md before you build. Design around it, and stay clear of the over-correction traps too: the opposite of slop is not the goal. It goes to the critic as well.');
 }
 
 function cmdBrief(args) {
@@ -1312,7 +1359,7 @@ function cmdStatus(args) {
   const gated = ledger.rounds.filter((r) => r.gated_at && r.counts);
   const last = gated[gated.length - 1];
   const pending = lastRound(ledger);
-  L(`frame-judge status · ${ledger.rounds.length} round(s) of max ${ledger.max_rounds} · quality bar ${ledger.quality_bar ?? DEFAULT_BAR}/5 · critic model: ${ledger.critic_model || 'not chosen'} · unslop: ${ledger.unslop ? (ledger.avoid ? `on (${ledger.avoid.patterns} patterns avoided)` : 'on, no avoid list yet') : 'off'}`);
+  L(`frame-judge status · ${ledger.rounds.length} round(s) of max ${ledger.max_rounds} · quality bar ${ledger.quality_bar ?? DEFAULT_BAR}/5 · critic model: ${ledger.critic_model || 'not chosen'} · unslop: ${ledger.unslop ? (ledger.avoid ? `on (${ledger.avoid.patterns} patterns avoided${ledger.avoid.traps ? `, ${ledger.avoid.traps} over-correction traps` : ''}${ledger.builder_model ? `, builder ${ledger.builder_model}` : ''})` : 'on, no avoid list yet') : 'off'}`);
   for (const r of ledger.rounds) {
     L(`  round ${r.round}: ${r.decision || (r.gated_at ? 'gated' : 'awaiting review')}${r.reviewer ? ` · ${r.reviewer}${r.model ? `/${r.model}` : ''}` : ''}${r.counts ? ` · must-fix ${r.counts.must_fix}, verify ${r.counts.verify}, polish ${r.counts.polish}, rejected ${r.counts.rejected}, resolved ${r.counts.resolved}` : ''}`);
   }

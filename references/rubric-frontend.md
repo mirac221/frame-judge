@@ -76,7 +76,13 @@ The page has a point of view that fits the brief. It is not the stock AI templat
 - glassmorphism everywhere
 - a fake logo wall, "Trusted by 10,000+ teams", "Unlock the power of…"
 
-Red flags: swap the logo and it could be any AI-generated SaaS page. Only penalize defaults the brief didn't ask for.
+It's also not the **anti-AI template**, the look of work trying hard not to look AI-made:
+- beige or cream background with a big serif headline, by default
+- raw brutalist borders and monospace everywhere, with no reason in the brief
+- a deliberately broken grid or rotated elements that make it harder to read
+- "quirky" for its own sake: odd choices that don't come out of the content
+
+Red flags: swap the logo and it could be any AI-generated SaaS page, or any "unslop" page. Only penalize defaults the brief didn't ask for. A convention that does its job is not a default to penalize.
 
 ### `content`: copy and data
 - Plausible, specific, and consistent with the brief.

@@ -20,7 +20,7 @@ These are drawn by scripts from the rendered page, never by the builder. They ar
 | `audit_overlay` | The same screen as a viewport shot, with automatic checks boxed on it: **red** = text contrast below WCAG AA (ratio printed), **orange** = touch target under 44×44 px (size printed), **magenta** = text cut off by its container, **blue** = an element sticking out past the viewport edge. | Confirm against the plain screenshot. A red box on decorative or disabled text may be fine; on body copy it's a finding. Cite the overlay and the box. |
 | `motion_paths` | The first frame, faded, with the path of every element that moves drawn on it: one dot per captured frame, letters at the start. | Dot spacing is timing. Even spacing = constant speed (linear). Dots bunching at the end = ease-out; at both ends = ease-in-out. A big gap between two dots = a jump or pop. A path that's a straight line where the brief implies an arc is worth a look. |
 | `motion_graph` | Per moving element: distance travelled over time, speed over time, and opacity/scale over time when they change. | A straight distance line (flat speed) means linear motion. Spikes in speed are pops. Opacity or scale curves show fades and squash. Letters match `motion_paths` and `measurements.*.animation.tracks`. |
-| `avoid.md` | Only in unslop mode: the AI-default patterns a scout found for this kind of request, with sources. |
+| `avoid.md` | Only in unslop mode: the AI-default patterns two scouts found, with sources. `# Avoid list` is what AIs in general do with this kind of request; `# Model tells` is what the builder's own model tends to make, plus **over-correction traps**: the look of work that's trying too hard not to look AI-made. |
 | `prior.json` | Round 2 and later only. Findings from earlier rounds, and the asks earlier critics listed. **Don't open it until step 6.** |
 
 ## Hard rules
@@ -95,6 +95,8 @@ Only score criteria that the artifacts actually show.
 
    Every ask that is `partial`, `missing` or `contradicted` also needs a `missing` or `contradicts` finding with the same `brief_quote`. The gate files one for you if you forget, at `major`. Then check what was added without being asked.
    - If `avoid.md` exists, check the work against every pattern in it. Each one it falls into is an `identity` finding: `major` if it shapes the overall look, `minor` if it's a detail. Cite the artifact, and name the pattern in `problem`.
+   - Also check every **over-correction trap** in `avoid.md`. Work that dodged the defaults by swinging to their opposite (forced brutalism, a random serif on cream, a broken grid with no reason, decoration that fights the content) is just as interchangeable. It's an `identity` finding too, with the same severities, and `problem` names the trap.
+   - Don't reward being different. A conventional choice that does its job (a top nav, a plain primary button, a readable grid) is not slop, and an odd choice is not identity. Judge whether each choice serves the brief, not whether it looks unlike an AI.
    - Patterns the brief explicitly asks for, and anything under "Asked for, so keep it", are not defects.
 6. **Prior findings** (round 2 and later). Now open `prior.json`.
    - Mark every prior finding `resolved`, `still_open`, `regressed` or `cannot_tell`, with evidence from **this** round's artifacts.

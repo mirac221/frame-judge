@@ -37,12 +37,12 @@ How to invoke it: `/frame-judge` in Claude Code, Cursor (IDE and CLI) and Antigr
 
 ## The slop scout (unslop mode)
 
-The scout needs web search.
+Both scouts (the slop scout and the model scout) need web search. Run them as two separate fresh subagents, in parallel where the app allows it.
 - **Claude Code:** a general-purpose subagent has WebSearch and WebFetch. Don't use the `frame-critic` agent; it can only read files.
 - **Codex:** web search has to be enabled in the user's Codex setup.
 - **Antigravity:** the agent can search and browse.
 
-If the platform has no web access at all, tell the user unslop mode can't run, and build without it. Never write an avoid list from memory: `judge.mjs avoid` rejects lists without real sources, for that reason.
+If the platform has no web access at all, tell the user unslop mode can't run, and build without it. Never write an avoid list from memory: `judge.mjs avoid` rejects lists without real sources, for that reason. The model scout needs your model's name: pass what you actually run on to `scout --builder-model`. Don't guess a newer or fancier one; `unknown` is fine.
 
 ## Claude Code
 
