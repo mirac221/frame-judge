@@ -1,0 +1,14 @@
+{
+  "kind": "motion",
+  "brief": "A small toast that slides up from the bottom when a file finishes uploading, then stays.",
+  "animate": 1200,
+  "selector": "#stage",
+  "viewports": "700x360",
+  "defects": [
+    {
+      "id": "ease-in-entrance",
+      "patterns": ["M6", "M2"],
+      "text": "ease-in|accelerat|speeds up|picks up speed|slam|stops dead|dead stop|abrupt|hard stop|no (settle|decelerat|slow-?down)|wrong (easing|direction)|weightless|bang"
+    }
+  ]
+}
