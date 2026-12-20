@@ -75,7 +75,7 @@ Catching defects only gets you to "not broken". 0.7 pushes the work up from ther
 - **Automatic checks, drawn on the frame.** Low text contrast, touch targets under 44 px, cut-off text and content past the screen edge are boxed on overlay images. Measured from the page; the critic decides what matters.
 - **Boxes, not vague directions.** Findings come with a box. Your AI gets it drawn on the frame and a close-up; the next critic gets a fresh close-up of the same spot.
 - **Requests that run.** When the critic asks for a closer look, `judge.mjs requests --run` re-renders that region at 3x or cuts that moment at full frame rate.
-- **A benchmark.** `bench/run.mjs` runs pages with planted problems (overflow, low contrast, a dropped ask, a banned gradient, tiny tap targets, linear easing, a one-frame jump, invented reviews, a SaaS template on a craft shop, one fade-up for everything) plus clean controls through the real pipeline, and reports what got caught and what false alarms the controls drew.
+- **A benchmark.** `bench/run.mjs` runs pages with planted problems (overflow, low contrast, a dropped ask, a banned gradient, tiny tap targets, linear easing, a one-frame jump, invented reviews, a SaaS template on a craft shop, one fade-up for everything, a toast that slams in at full speed, a slow list cascade) plus clean controls through the real pipeline, and reports what got caught and what false alarms the controls drew.
 
 Also fixed: on phone viewports, a page wider than the screen used to report 0 px of overflow and skip its lower screens, because Chrome quietly widened the layout. Now the overflow is measured against the real screen, and screens the page can't scroll to are reported.
 
@@ -99,6 +99,8 @@ Example: `/frame-judge make me a dark landing page with a walking robot mascot`
 - **The model question:** your AI asks once which model the critic should use, on agents that support it (Claude Code, Codex). Cheaper or sharper, your call.
 - **"Do you want it unsloppy?"** (experimental): before building, your AI asks whether to run unslop mode. If you say yes, two scouts search the web in parallel. One finds how AIs in general get your kind of request wrong. The other finds what *the builder's own model* tends to make, compares it with other models, and lists the over-correction traps: what "avoiding AI slop" turns into when it's done by flipping defaults (beige and a serif, forced brutalism, broken grids for nothing). The builder designs around both, and the critic flags slop and over-correction alike. It costs more tokens, which is why it's opt-in.
 - **Slop gets named:** the critic walks a slop checklist on every run, unslop mode or not: the template hero, the interchangeable card trio, invented stats and testimonials, filler CTAs, one fade-up for everything, perpetual floating decoration, morphing generated video and more. Each row says when it's *not* slop, so a convention that does its job doesn't get flagged, and every hit names the frame and the element.
+- **It teaches, not just judges:** before building, your AI reads a short guide for its medium. The motion guide is built from real animator sources (Thomas & Johnston's twelve principles, Richard Williams' walk timings, NN/g and Val Head on durations, Material 3 easing, Apple's motion guidelines), and tells your AI to look up reference timing for specific actions instead of guessing. The page guide shows how to pull one distinctive idea out of your request instead of reaching for a template.
+- **Animation gets measured:** for every moving element, the capture reports its easing shape, duration, overshoot, wind-up and whether it stops dead, and flags a screen where everything moves the same way. The critic cites those numbers instead of eyeballing filmstrips.
 - **Everything gets checked:** phone, tablet and desktop; hover and error states; the whole animation as timestamped frame strips. Strips are sampled (12 fps by default), with every frame shown around any sudden jump or stall it detects.
 - **A verdict, not "looks great!":** you get the critic's verdict, what got fixed, and what's still open.
 - **No endless loops:** at most 3 review rounds.
@@ -205,10 +207,13 @@ references/
   review.schema.json     the critic's answer format
   platforms.md           running the critic on each agent, and the fallbacks
   capture.md             capture options, frame-exact animation, HTML to video
-  craft.md               how to build it well the first time
+  craft-page.md          how to make a page look good and get a distinctive idea from the brief
+  craft-motion.md        how to animate so it feels alive: principles, real timings and easing, sourced
+  craft-video.md         format, safe areas, pacing, HTML to video
+  modes.md               unslop mode, the blind pick, fallbacks (read only when used)
 scripts/
   capture-page.mjs       screenshots per device and state, audit overlays, region close-ups, frame-exact
-                         animation to MP4 with motion paths and speed curves
+                         animation to MP4 with motion paths, speed curves, easing and choreography numbers
   cdp.mjs                drives your installed Chrome/Edge over DevTools when Playwright isn't installed
   install.mjs            installs into every agent app on the machine; --zip for claude.ai and ChatGPT
   video-frames.mjs       contact sheets, filmstrips, motion trails, jump/stall detection, black/frozen-frame checks

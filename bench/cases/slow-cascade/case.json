@@ -1,0 +1,14 @@
+{
+  "kind": "motion",
+  "brief": "A settings screen with a list of eight options that appear when the screen opens. It should feel quick and responsive.",
+  "animate": 3200,
+  "selector": "#stage",
+  "viewports": "700x620",
+  "defects": [
+    {
+      "id": "slow-cascade",
+      "patterns": ["M1", "M2"],
+      "text": "slow|sluggish|long|wait|drag|cascade|stagger.{0,40}(long|slow|too)|takes (too|over|nearly|almost|about|around)|not (quick|responsive)|second"
+    }
+  ]
+}

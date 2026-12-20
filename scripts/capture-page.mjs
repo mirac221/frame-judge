@@ -525,6 +525,77 @@ function trackSelectors(idx) {
 const r1 = (n) => Math.round(n * 10) / 10;
 const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
+// How one tracked element moves: when, how long, the shape of its speed, and whether it overshoots,
+// winds up first, or stops dead. Measurements, not verdicts: a dead stop can be right for a UI snap.
+function motionFeel(pts, steps, frameMs) {
+  const w0 = pts[0].w || 1;
+  const act = steps.map((s, i) => s.d > 0.5 || Math.abs(pts[i + 1].o - pts[i].o) > 0.003 || Math.abs(pts[i + 1].w - pts[i].w) / w0 > 0.001);
+  const a0 = act.indexOf(true), a1 = act.lastIndexOf(true);
+  if (a0 < 0) return {};
+  const start = pts[a0].t, end = pts[a1 + 1].t;
+  const out = { active_ms: [start, end], duration_ms: end - start };
+  const seg = pts.slice(a0, a1 + 2);
+  // One progress signal from 0 to 1: position if it travels, else opacity, else size.
+  const net = Math.hypot(seg[seg.length - 1].x - seg[0].x, seg[seg.length - 1].y - seg[0].y);
+  const travel = seg.reduce((m, p, i) => (i ? m + Math.hypot(p.x - seg[i - 1].x, p.y - seg[i - 1].y) : 0), 0);
+  let prog = null, via = null;
+  if (net >= 6) {
+    const ux = (seg[seg.length - 1].x - seg[0].x) / net, uy = (seg[seg.length - 1].y - seg[0].y) / net;
+    prog = seg.map((p) => ((p.x - seg[0].x) * ux + (p.y - seg[0].y) * uy) / net);
+    via = 'position';
+    if (travel > 1.3 * net) { out.easing_shape = 'not one move (back and forth, a loop or a curve)'; return out; }
+  } else {
+    const series = Math.abs(seg[seg.length - 1].o - seg[0].o) > 0.1 ? seg.map((p) => p.o) : seg.map((p) => p.w);
+    const d = series[series.length - 1] - series[0];
+    if (Math.abs(d) < 1e-6) { out.easing_shape = 'not one move (back and forth, a loop or a pulse)'; return out; }
+    prog = series.map((v) => (v - series[0]) / d);
+    via = Math.abs(seg[seg.length - 1].o - seg[0].o) > 0.1 ? 'opacity' : 'size';
+  }
+  const lo = Math.min(...prog), hi = Math.max(...prog);
+  if (hi > 1.03) out.overshoot_pct = Math.round((hi - 1) * 100);
+  if (via === 'position' && lo * net < -2) out.anticipation_px = Math.round(-lo * net);
+  const frames = seg.length - 1;
+  if (frames < 5) { out.easing_shape = `too short to tell (${frames} frames)`; return out; }
+  // Speed in each third of the move, as a share of the average: linear is flat, ease-out falls, ease-in rises.
+  const at = (f) => { const x = f * frames, i = Math.min(frames - 1, Math.floor(x)); return prog[i] + (prog[i + 1] - prog[i]) * (x - i); };
+  const v = [0, 1, 2].map((i) => (at((i + 1) / 3) - at(i / 3)) * 3);
+  const avg = (v[0] + v[1] + v[2]) / 3 || 1;
+  const n = v.map((x) => Math.round((x / avg) * 100) / 100);
+  out.speed_by_third = n;
+  const [b, m, e] = n;
+  out.easing_shape = Math.max(...n) / Math.max(0.01, Math.min(...n)) < 1.35 ? 'linear (constant speed)'
+    : b > m && m >= e * 0.9 && b > e * 1.6 ? 'ease-out (fast start, slow settle)'
+    : e > m && m >= b * 0.9 && e > b * 1.6 ? 'ease-in (slow start, fast end)'
+    : m > b * 1.25 && m > e * 1.25 ? 'ease-in-out'
+    : 'uneven';
+  out.progress_from = via;
+  // Speed over the last frame of the move, as a share of the peak: near 1 means it stops dead.
+  const sp = prog.slice(1).map((x, i) => Math.abs(x - prog[i]));
+  const peak = Math.max(...sp) || 1;
+  out.end_speed_share = Math.round((sp[sp.length - 1] / peak) * 100) / 100;
+  return out;
+}
+
+// The whole screen's choreography: how many things move, over what window, and whether they all move alike.
+// "Alike" = same length (within 15% or 2 frames) and same curve. A tell when it's nearly everything.
+function choreography(all, frameMs) {
+  const timed = all.filter((m) => m.duration_ms && /^(linear|ease|uneven)/.test(m.easing_shape || ''));
+  const moving = all.filter((m) => m.duration_ms);
+  if (!moving.length) return null;
+  const out = { moving_elements: moving.length, window_ms: [Math.min(...moving.map((m) => m.active_ms[0])), Math.max(...moving.map((m) => m.active_ms[1]))] };
+  const shape = (m) => m.easing_shape.split(' ')[0];
+  const alike = (a, b) => shape(a) === shape(b) && Math.abs(a.duration_ms - b.duration_ms) <= Math.max(2 * frameMs, 0.15 * a.duration_ms);
+  const best = timed.map((m) => timed.filter((x) => alike(m, x))).sort((a, b) => b.length - a.length)[0] || [];
+  if (best.length >= 3 && best.length >= 0.6 * moving.length) {
+    const starts = best.map((m) => m.active_ms[0]).sort((a, b) => a - b);
+    const gaps = starts.slice(1).map((v, i) => v - starts[i]);
+    const g = median(gaps);
+    const beat = g > frameMs && gaps.every((x) => Math.abs(x - g) <= frameMs * 2) ? `, starting every ${Math.round(g)} ms` : gaps.every((x) => x <= frameMs) ? ', all at once' : '';
+    out.same_motion = `${best.length} of ${moving.length} moving elements share one motion: about ${Math.round(median(best.map((m) => m.duration_ms)))} ms, ${best[0].easing_shape.split(' (')[0]}${beat}`;
+  }
+  return out;
+}
+
 function pickTracks(samples, times, clip) {
   if (samples.length < 2 || !samples[0].length) return [];
   const F = samples.length;
@@ -548,20 +619,26 @@ function pickTracks(samples, times, clip) {
   }
   cand.sort((a, b) => b.score - a.score || b.area - a.area);
   // Children that ride along with a moving parent repeat its motion: keep only the largest of each group.
-  const same = (a, b) => samples.every((s) => {
-    const p = s[a], q = s[b], p0 = samples[0][a], q0 = samples[0][b];
-    return Math.abs((p[0] - p0[0]) - (q[0] - q0[0])) < 1.5 && Math.abs((p[1] - p0[1]) - (q[1] - q0[1])) < 1.5 && Math.abs(p[4] - q[4]) < 0.02;
-  });
-  const chosen = [];
+  // A child whose own opacity never changes rides along even while its parent fades.
+  const flatOp = (k) => samples.every((s) => Math.abs(s[k][4] - samples[0][k][4]) < 0.02);
+  const same = (a, b) => {
+    const ignoreOp = flatOp(a) || flatOp(b);
+    return samples.every((s) => {
+      const p = s[a], q = s[b], p0 = samples[0][a], q0 = samples[0][b];
+      return Math.abs((p[0] - p0[0]) - (q[0] - q0[0])) < 1.5 && Math.abs((p[1] - p0[1]) - (q[1] - q0[1])) < 1.5 && (ignoreOp || Math.abs(p[4] - q[4]) < 0.02);
+    });
+  };
+  const distinct = [];
   for (const c of cand) {
-    const dup = chosen.findIndex((d) => same(c.k, d.k));
-    if (dup > -1) { if (c.area > chosen[dup].area) chosen[dup] = c; continue; }
-    if (chosen.length < MAX_TRACKS) chosen.push(c);
+    const dup = distinct.findIndex((d) => same(c.k, d.k));
+    if (dup > -1) { if (c.area > distinct[dup].area) distinct[dup] = c; continue; }
+    if (distinct.length < 40) distinct.push(c);
   }
+  const chosen = distinct.slice(0, MAX_TRACKS);
   const ox = clip ? clip.x : 0, oy = clip ? clip.y : 0;
-  return chosen.map((c, i) => {
-    const label = String.fromCharCode(65 + i);
-    const pts = samples.map((s, f) => { const b = s[c.k]; return { t: times[f], x: r1(b[0] - ox), y: r1(b[1] - oy), w: b[2], h: b[3], o: b[4], shown: b[5] }; });
+  const frameMs = times[1] - times[0] || 33;
+  const series = (k) => {
+    const pts = samples.map((s, f) => { const b = s[k]; return { t: times[f], x: r1(b[0] - ox), y: r1(b[1] - oy), w: b[2], h: b[3], o: b[4], shown: b[5] }; });
     const steps = [];
     let dist = 0;
     pts.forEach((p, f) => {
@@ -569,6 +646,13 @@ function pickTracks(samples, times, clip) {
       p.dist = r1(dist);
       p.v = f ? r1(steps[f - 1].v) : 0;
     });
+    return { pts, steps, dist };
+  };
+  // Every distinct moving element, not just the tracked ones: how the whole screen is choreographed.
+  const everyone = distinct.map((c) => ({ label: null, ...motionFeel(series(c.k).pts, series(c.k).steps, frameMs) }));
+  const tracks = chosen.map((c, i) => {
+    const label = String.fromCharCode(65 + i);
+    const { pts, steps, dist } = series(c.k);
     const moving = steps.filter((s) => s.d > 0.5);
     const med = median(moving.map((s) => s.d));
     const maxStep = steps.reduce((m, s) => (s.d > m.d ? s : m), { d: 0, t: 0 });
@@ -594,9 +678,12 @@ function pickTracks(samples, times, clip) {
         opacity_range: [Math.min(...ops), Math.max(...ops)],
         scale_range: [Math.round(Math.min(...scales) * 100) / 100, Math.round(Math.max(...scales) * 100) / 100],
         squash: Math.round((Math.max(...pts.map((p) => (p.w / w0) / ((p.h / h0) || 1))) || 1) * 100) / 100,
+        ...motionFeel(pts, steps, frameMs),
       },
     };
   });
+  tracks.choreography = choreography(everyone, frameMs);
+  return tracks;
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -770,6 +857,7 @@ async function captureAnimation(browser, vp, o, cap) {
   };
   if (tracking) {
     cap.measurements.animation.tracks = tracks.map((tr) => tr.metrics);
+    if (tracks.choreography) cap.measurements.animation.choreography = tracks.choreography;
     if (!tracks.length) cap.measurements.animation.tracking = 'no page element moved, faded or resized (canvas or WebGL motion is not tracked)';
     else {
       const dpr = o.dpr || vp.dpr;
@@ -898,7 +986,8 @@ console.log(`capture-page: ${cap.artifacts.length} artifact(s) in ${o.out}`);
 for (const [name, m] of Object.entries(cap.measurements)) {
   if (name === 'animation') {
     console.log(`  animation: ${m.frames} frames, ${m.capture_timing}`);
-    if (m.tracks) console.log(`  tracked: ${m.tracks.length ? m.tracks.map((t) => `${t.label} (path ${t.path_px}px, peak ${t.peak_speed_px_s}px/s${t.jumps_at_ms.length ? `, jumps at ${t.jumps_at_ms.join('/')}ms` : ''})`).join(' · ') : m.tracking}`);
+    if (m.tracks) console.log(`  tracked: ${m.tracks.length ? m.tracks.map((t) => `${t.label} (path ${t.path_px}px, peak ${t.peak_speed_px_s}px/s${t.easing_shape ? `, ${t.easing_shape.split(' (')[0]}` : ''}${t.jumps_at_ms.length ? `, jumps at ${t.jumps_at_ms.join('/')}ms` : ''})`).join(' · ') : m.tracking}`);
+    if (m.choreography) console.log(`  choreography: ${m.choreography.moving_elements} moving element(s), ${m.choreography.window_ms.join('–')} ms${m.choreography.same_motion ? ` · ${m.choreography.same_motion}` : ''}`);
   } else {
     const a = m.audit;
     console.log(`  ${name}: ${m.captured_screens}/${m.screens} screens · overflow ${m.horizontal_overflow_px}px · broken images ${m.broken_images}${a ? ` · audit: ${a.low_contrast_text} low contrast, ${a.small_touch_targets} small targets, ${a.cut_off_text} cut off, ${a.past_viewport_edge} past edge` : ''}`);

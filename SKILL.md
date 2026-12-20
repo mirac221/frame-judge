@@ -4,311 +4,152 @@ description: Command-only. Runs only when the user invokes it by name (/frame-ju
 license: Apache-2.0
 compatibility: "Needs Node 18+ and ffmpeg. Page capture uses Playwright, or with Node 22+ an installed Chrome, Edge or Chromium (no install). Critic: a fresh subagent (Claude Code, Cursor, Codex, ChatGPT desktop, Antigravity) or a sandboxed claude / agy process. Chat apps (claude.ai, ChatGPT web) use relay mode."
 metadata:
-  version: "0.9.0"
+  version: "1.0.0"
 ---
 
 # frame-judge
 
-You don't get to grade your own visual work.
+You don't get to grade your own visual work. You build it and render it; a separate critic judges what actually came out on screen against what the user actually asked for. The critic never sees your code, your reasoning or your opinion. Until it passes the work, or the round cap hits, you don't call it done, polished, smooth or beautiful.
 
-You build it and render it. Then a separate critic judges what actually came out on screen against what the user actually asked for. The critic never sees your code, your reasoning or your opinion of the result. Until it passes the work, or the round cap hits, you don't call it done, polished, smooth or beautiful.
+Why: the model that wrote the code reads its intent into the output. It "sees" the walk cycle it meant to write, not the one that renders.
 
-Why: the model that wrote the code reads its intent into the output. It "sees" the walk cycle it meant to write, not the one that renders. A critic that only gets pixels plus the user's words can't do that. It has to look.
+`<skill>` is this file's folder (in Claude Code: `${CLAUDE_SKILL_DIR}`). Scripts are plain Node with no install step and keep state in `.frame-judge/`.
 
-`<skill>` below means the folder this file is in (in Claude Code: `${CLAUDE_SKILL_DIR}`). Scripts are plain Node 18+ with no install step. They keep state in `.frame-judge/` under your working directory.
-
-## Before you start: the doctor
+## Before you start
 
 ```bash
 node <skill>/scripts/judge.mjs doctor
 ```
-
-It prints the app you're in, what can capture pages (Playwright, or your installed Chrome/Edge with no install), whether ffmpeg is there, and which critic runners exist. Then read **only your app's section** of [references/platforms.md](references/platforms.md):
-
-| You are running in | Critic | Section |
-|---|---|---|
-| Claude Code: CLI, Claude desktop app (Code tab), IDE extension | `critic-sandbox.mjs` (enforced isolation), else the `frame-critic` subagent | Claude Code |
-| Cursor: IDE or Cursor CLI | `critic-sandbox.mjs` if the doctor found `claude` or `agy`, else the `frame-critic` subagent (read-only) | Cursor |
-| Codex: CLI, IDE extension, ChatGPT desktop app in Codex mode | `critic-sandbox.mjs` if the doctor found `claude` or `agy`, else the `frame_critic` agent | Codex |
-| Antigravity: app, IDE, `agy` CLI | `critic-sandbox.mjs --runner agy`, or `invoke_subagent` | Antigravity |
-| Claude Cowork, ChatGPT Work | a fresh subagent | Claude app / ChatGPT app |
-| claude.ai chat, ChatGPT Chat | relay: the user runs the critic in a fresh chat | Chat apps |
+It prints your app, what can capture pages, whether ffmpeg is there, and which critic runners exist. Then read **only your app's section** of [references/platforms.md](references/platforms.md).
 
 ## The loop
 
 | Step | What | Who |
 |---|---|---|
-| 0 | Lock the user's request, verbatim | you |
-| 0b | Ask "unsloppy?" and "pick from directions?". If yes, two scouts research the defaults to avoid: AIs in general, and your own model | you, the user, two scouts |
-| 1 | Build (or build 2 to 3 directions, and a blind critic picks one) | you, then a critic |
-| 2 | Render and capture: screenshots, audit overlays, frame sheets, motion paths and curves | scripts |
-| 3 | Mechanical self-check: it renders, nothing blank, no runtime errors | you |
+| 0 | Lock the user's request, verbatim; ask the setup questions | you, the user |
+| 1 | Read the craft guide for your medium, then build | you |
+| 2 | Render and capture | scripts |
+| 3 | Mechanical self-check | you |
 | 4 | Bundle a code-free review packet | script |
-| 5 | Ask which model the critic runs on, if the platform allows it (once) | you, then the user |
-| 6 | Critic reviews the bundle | a fresh critic: sandboxed process, or subagent |
-| 7 | Gate validates the review and decides | script |
-| 8 | Answer every must-fix finding, then back to step 2 | you |
-| 9 | Report the critic's verdict, not your opinion | you |
+| 5 | Critic reviews the bundle | a fresh critic |
+| 6 | Gate validates the review and decides | script |
+| 7 | Answer every must-fix finding, then back to step 2 | you |
+| 8 | Report the critic's verdict, not your opinion | you |
 
 Default cap: 3 critic rounds.
 
-## 0. Lock the brief
+## 0. Lock the brief and ask once
 
 ```bash
 node <skill>/scripts/judge.mjs init --brief-file request.txt --kind frontend,motion
 ```
-Use `--brief "..."` for inline text, or `--brief-file -` to read stdin.
+- **Verbatim.** Save the user's message as written, typos and all (`--brief "..."` inline, `--brief-file -` for stdin). Later clarifications go in with `judge.mjs brief --add "<their exact words>"`. Your own assumptions never go in.
+- `--ref mock.png` (repeatable) for reference images the user gave. `--kind`: `frontend` for pages and UI, `motion` for animation, `video` for clips; leave it out to auto-detect.
+- `--bar` 1–5, default 3: every scored criterion must reach "acceptable". Use `--bar 4` when the user asks for production quality, "polished" or "professional". Change it later with `judge.mjs set bar N`.
+- `judge.mjs status` prints where you are; the ledger survives context compaction.
 
-- **Verbatim.** Save the user's message as written: typos, caps, everything. Never paraphrase, summarize or "clarify" it. The critic judges against their words, not your reading of them.
-- **Later clarifications** from the user go in with `judge.mjs brief --add "<their exact words>"`. Your own assumptions never go in.
-- **Reference images** the user gave you: add `--ref mock.png` (repeatable) so the critic can compare against them.
-- **`--kind`** picks the rubrics: `frontend` for pages and UI, `motion` for any animation, `video` for clips and edits. Leave it out to auto-detect from the captures.
-- **`--critic-model`** if the user already named one.
-- **`--bar`**, the quality bar, from 1 (off) to 5. Default `3`: every rubric criterion the critic scores must reach "acceptable", or it becomes a must-fix. Use `--bar 4` when the user asks for production quality, "polished", "professional" or similar: then "not broken" isn't enough, and every criterion has to reach what a picky senior designer would defend. Change it later with `judge.mjs set bar N`.
-
-This creates `.frame-judge/` (it git-ignores itself) with `brief.md` and `ledger.json`. The ledger survives context compaction. If you lose track, run `judge.mjs status`.
-
-## 0b. Ask about unslop mode (before building)
-
-Ask the user once, in these words:
-
-> Do you want it unsloppy? (experimental: may decrease quality and will spend more tokens)
-
-When the brief leaves the design open (a landing page, a hero, a logo animation, "make it look good"), also ask:
-
-> Want me to build 2 or 3 different directions first and have a blind critic pick the strongest? (more tokens, usually a better starting point)
-
-Skip that question when the user specified the design or gave reference images, or for a fix to existing work.
-
-On Claude Code, ask with AskUserQuestion, and put the critic-model question from step 5 in the same prompt, so the user is interrupted once and step 5 is already done when you get there. Elsewhere, ask them all in one chat message. Skip whichever the user already answered.
-
-- **No:** carry on. Unslop is off by default.
-- **Yes:**
-  1. Run `judge.mjs set unslop on`, then `judge.mjs scout --builder-model <the model you run on>`. Name your real model (the id if you know it). If you truly don't know it, pass `unknown`. It prints two messages, one per scout, both fresh subagents with web search:
-     - the **slop scout** finds how AIs in general get this kind of request wrong;
-     - the **model scout** finds what *your* model tends to make for it, compares that with other models, decides which habits matter for this brief, and lists the **over-correction traps**: what "avoiding AI slop" usually turns into.
-  2. Send each scout its message and nothing else, in parallel if you can. The same rules as for the critic apply: fresh agents, no fork, nothing added. Use the critic's model if one is set.
-  3. Save each reply to its own file, then run `judge.mjs avoid --file <slop scout reply> --file <model scout reply>`. That rejects lists without real sources, and a model list without over-correction traps. If one scout fails, save the other and add it later with another `avoid --file`.
-- **No web search available:** tell the user unslop can't run here, and continue without it.
-
-The avoid list lands in `.frame-judge/avoid.md`, and it's included in every review bundle, so the critic checks the work against it too.
-
-"Experimental" because steering away from defaults can push a build toward odd choices (that's what the over-correction traps are for), and the scouts cost two extra agent runs with web searches.
+Then ask the user, **once and together** (AskUserQuestion on Claude Code, one chat message elsewhere), skipping what they already answered:
+1. "Do you want it unsloppy? (experimental: may decrease quality and will spend more tokens)". If yes, follow "Unslop mode" in [references/modes.md](references/modes.md).
+2. Only when the design is open (a landing page, a hero, "make it look good") and there's no reference or existing work: "Want me to build 2 or 3 different directions first and have a blind critic pick the strongest? (more tokens, usually a better starting point)". If yes, follow "Directions first" in [references/modes.md](references/modes.md).
+3. Only where your app lets you pick the critic's model: which model. Sonnet (balanced, recommended), Opus (sharpest eye, most quota), Haiku (cheapest, misses subtle issues), or the same as you. Save it with `judge.mjs set critic-model <alias>`. Be straight: a weaker critic invents more defects and misses subtle ones. Per-app syntax is in platforms.md.
 
 ## 1. Build
 
-If unslop is on, read `.frame-judge/avoid.md` first, then the "Unslop without the opposite" part of [references/craft.md](references/craft.md).
-- Design around each pattern. Don't invert it: the opposite of a default is the next default, and the critic flags the over-correction traps as hard as the slop.
-- Keep conventions that do a job. Spend boldness on one idea that comes from the brief, and get the rest right quietly.
-- Anything the user explicitly asked for beats the list.
+Read the guide for your medium first, once per session. It teaches what the critic checks, and how to get a distinctive idea out of the brief instead of a template:
+- pages and UI: [references/craft-page.md](references/craft-page.md)
+- animation, on a page or not: [references/craft-motion.md](references/craft-motion.md)
+- video: [references/craft-video.md](references/craft-video.md)
 
-Before building, read the section of [references/craft.md](references/craft.md) for your medium, once per session. It covers what critics flag most: spacing, type, easing, walk cycles, video pacing, and points to the slop checklist the critic uses.
-
-For anything animated, make time an explicit input: a timeline you can seek, or a `window.frameJudgeSeek(ms)` hook. That makes capture frame-exact, and it turns HTML into video for free.
-
-### Directions first: the blind pick (if the user said yes)
-
-The first idea anchors everything after it, and polishing the wrong direction for three rounds wastes them. So:
-1. Build 2 or 3 **genuinely different** directions (layout, type, color or motion concept: not one design in three colors), each in its own folder or file.
-2. Capture each one the same way, with fewer images than a full round: one viewport set (`--viewports desktop,mobile --slices 2`), or one motion capture each.
-3. `node <skill>/scripts/judge.mjs pick --variant .frame-judge/cap/dir-a --variant .frame-judge/cap/dir-b [--variant ...]` builds a blind bundle: labels are shuffled, and folder names never reach the critic.
-4. Run the critic exactly as in step 6, on the pick: `critic-sandbox.mjs --pick`, or a fresh subagent with the message `pick` printed. Gate it with `judge.mjs pick-gate --review .frame-judge/pick/pick.json` (add `--transcript auto` on Claude Code).
-5. Build on the winner, fold in its `carry_over` items, and delete or set aside the others. Then the normal loop starts at step 2. A `tie` goes to the user.
+For anything animated, make time an explicit input (a seekable timeline or a `window.frameJudgeSeek(ms)` hook), so capture is frame-exact.
 
 ## 2. Render and capture
 
-**Pages and UI.** This uses Playwright if it's installed. Otherwise, with Node 22+, it drives the Chrome, Edge or Chromium already on the machine over DevTools, with nothing to install. Setup and options: [references/capture.md](references/capture.md).
+Details and options: [references/capture.md](references/capture.md).
 ```bash
 node <skill>/scripts/capture-page.mjs http://localhost:5173 --out .frame-judge/cap/page
-```
-Defaults are desktop 1440×900, tablet 768×1024 and mobile 390×844, captured screen by screen. Options:
-- `--actions states.json` for hover, menu and error states
-- `--color-scheme dark`
-- `--reduced-motion`
-- local files work as well as URLs
-
-Each screen is also **audited** from the live page: text contrast below WCAG AA, touch targets under 44×44 px on touch viewports, text cut off by its container, and elements sticking out past the viewport edge. Screens with hits get an `audit-*` overlay image with the boxes drawn on; the critic decides which matter. The selectors behind each box are in `capture.json` under `builder_only.audit`, for you. `--no-audit` turns it off.
-
-**Animation on a page.** This is frame-exact (fake clock plus Web Animations seeking) and encodes to MP4:
-```bash
 node <skill>/scripts/capture-page.mjs scene.html --out .frame-judge/cap/anim --animate 3000 --fps 30 --selector "#hero"
-```
-It also **measures motion**: every frame, it records the box and opacity of the elements that move (`--track auto`, the default, picks up to 4; or `--track "#robot,.leg-left"`), then draws `motion-paths.png` (each element's path, one dot per frame, so spacing shows easing) and `motion-curves.png` (distance, speed, opacity and scale over time). Easing and pops stop being a guess from filmstrips. Canvas and WebGL motion isn't tracked; for that, rely on the strips.
-
-**Any video**, including that MP4:
-```bash
 node <skill>/scripts/video-frames.mjs .frame-judge/cap/anim/animation.mp4 --out .frame-judge/cap/anim-views --as motion
 ```
+- **Pages:** desktop, tablet and mobile, screen by screen. `--actions states.json` for hover, menu and error states; `--color-scheme dark`; `--reduced-motion`. Each screen is audited for low contrast, small tap targets, clipped text and overflow; hits get an `audit-*` overlay, and their selectors are in `capture.json` under `builder_only.audit`.
+- **Animation:** frame-exact, encoded to MP4, with motion paths and speed curves for the moving elements, and numbers per element (easing shape, duration, overshoot, wind-up, whether it stops dead) plus `choreography` for the whole screen.
+- **Video:** contact sheet, filmstrips (12 fps samples plus every frame around detected jumps or stalls), motion trails, and duration, fps, black and frozen segments.
 
-What you get:
-- **Viewport slices** instead of one giant full-page image, which would get downscaled into mush.
-- **State shots** from your actions file.
-- **A timestamped contact sheet.**
-- **Filmstrips**: frames sampled at 12 fps by default, plus full-rate strips around any sudden jump or stall the script detects (`--motion-fps source` gives every frame everywhere). Sampled means a one-frame glitch can fall between tiles, which is why the event detection exists.
-- **Motion trails**: whatever should stay still stays sharp, and whatever slides smears.
-- **Objective numbers**: duration, fps, black or frozen segments, horizontal overflow, broken images.
-
-Capture what the user will experience: every viewport they'd use, the states that matter, the whole animation. The critic can't flag what you didn't show it. Leaving out the ugly parts is exactly the cheating this skill exists to stop.
+Capture everything the user will experience: every viewport, the states that matter, the whole animation. Leaving out the ugly parts is exactly the cheating this skill exists to stop.
 
 ## 3. Mechanical self-check
 
-Before you spend a critic round, check and fix the binary stuff:
-- it renders
-- no blank or black frames
-- nothing in `builder_only` in each `capture.json` (console errors, failed requests, screens that couldn't be reached)
-- the right duration and size
-- `horizontal_overflow_px` and `broken_images` are zero, and no `unreachable_screens`
-- the `audit` counts: fix what's plainly a bug (body text at 2:1 contrast, a nav of 18 px icons) before the critic sees it. Leave judgment calls to the critic.
-
-That's the whole list. You don't get to decide it looks good and skip the critic.
+Before spending a critic round, fix the binary stuff: it renders; no blank or black frames; nothing in `builder_only` (console errors, failed requests, unreachable screens); the right duration and size; `horizontal_overflow_px` and `broken_images` at zero; plain audit bugs (body text at 2:1, 18 px nav icons). For animation, check the motion numbers against the feel you planned in the craft guide. That's the whole list: you don't get to decide it looks good and skip the critic.
 
 ## 4. Bundle
 
 ```bash
 node <skill>/scripts/judge.mjs bundle .frame-judge/cap/page .frame-judge/cap/anim .frame-judge/cap/anim-views
 ```
-Pass the animation capture folder too (`cap/anim`): that's where the motion paths and curves are.
+It writes `.frame-judge/round-N/bundle/`: images only, plus the brief (code stripped), the rubrics with their slop checklists, `CRITIC.md`, a manifest, and from round 2 the open findings (without your "fixed" claims) with before frames and close-ups. It won't open a round while must-fix findings are unanswered, or past the cap. Aim for 20 images or fewer per round; `--slices 3` trims long pages.
 
-This writes `.frame-judge/round-N/bundle/`. It holds only visual files (png, jpg, webp, gif, plus video if you pass `--include-video`) and these text files:
-- `brief.md`, with code blocks stripped
-- the rubrics
-- `CRITIC.md`, the critic's instructions
-- `manifest.json`, with citable artifact IDs
-- `prior.json`, from round 2 on: open findings *without* your "fixed" claims, so the critic checks for itself
-- from round 2 on, `zoom-*` close-ups: where an open finding boxed a region, the same region of this round's capture, enlarged
+## 5. Run the critic
 
-The script won't open a new round while must-fix findings are unanswered, or past the round cap. It prints the exact message to send the critic.
-
-**Image budget:** aim for 20 images or fewer per round. Claude tightens per-image limits past 20 images in one request. Every image costs about ⌈w/28⌉×⌈h/28⌉ tokens; a 1440×900 shot is around 1.7k. Contact sheets and filmstrips pack 12 to 16 frames into one image, so lean on them. `--slices 3` trims long pages.
-
-## 5. Choose the critic's model (only where the platform supports it)
-
-Ask only if your app lets you pick the critic's model, and only once, before round 1. If you asked it together with the unslop question in step 0b, or the user already named a model, don't ask again. Save the answer with `judge.mjs set critic-model <alias>` and reuse it every round.
-
-- **Claude Code, Claude apps:** AskUserQuestion, in the same prompt as the unslop question: Sonnet (balanced, recommended), Opus (sharpest eye, most quota), Haiku (cheapest, misses subtle issues), Same as me.
-- **Cursor, Codex, ChatGPT desktop:** ask in chat; offer the models the app lists, or "same as me".
-- **Antigravity:** with `critic-sandbox.mjs --runner agy`, any id from `agy models` (its Claude Sonnet is the recommendation). With `invoke_subagent`, there's no per-spawn choice: tell the user it runs on the agent file's setting.
-
-Be straight about the trade-off. A weaker critic is cheaper, but it hallucinates more defects and misses subtle ones. The gate catches fake evidence; it can't catch bad taste. Exact syntax per app: [references/platforms.md](references/platforms.md).
-
-## 6. Run the critic
-
-Use a **fresh** critic every round, so it has no memory beyond `prior.json` and no stake in its earlier calls. Send it the message `bundle` printed, and nothing else:
+A **fresh** critic every round. Send it the message `bundle` printed, and nothing else:
 
 > You are the frame critic. Your bundle is `<abs path>`. Read `<abs path>/CRITIC.md` and follow it exactly. Open nothing outside that folder. Reply with the review JSON only.
 
-- **Add nothing.** No summary of what you built, no "focus on the header", no "I fixed the legs". Your opinion is the one input the critic must never get. If the user wants something checked, it's already in the brief, in their words.
-- **No forks.** Never run the critic as a fork or anything else that inherits context. It would see your whole conversation, code included.
+**Add nothing** (no summary, no "focus on the header", no "I fixed the legs"), and **never fork**: a fork inherits your context, code included. Take the first runner the doctor found:
 
-Which critic to run: take the first of these that the doctor says you have.
-
-1. **The sandbox**, when the doctor found the `claude` or `agy` CLI. `node <skill>/scripts/critic-sandbox.mjs --model <the chosen model>` runs the critic as a separate headless process on a private copy of the bundle, records its real tool calls, saves the review and gates it itself. **Skip step 7** and go by the decision it prints.
-   - `--runner claude` (default): only the Read tool, plus a hook that blocks any read outside the copy. Code-blindness is **enforced**.
-   - `--runner agy`: its reads are audited afterwards, and a peek outside the copy voids the review. Code-blindness is **verified**.
-2. **The installed `frame-critic` agent**, as a subagent. It's limited to reading files. Its name is `frame-judge:frame-critic` when the skill came in as a Claude Code plugin, and `frame_critic` in Codex.
+1. **The sandbox** (`claude` or `agy` CLI): `node <skill>/scripts/critic-sandbox.mjs --model <model>`. It runs the critic as a separate process on a private copy, records its real reads, saves and gates the review. **Skip step 6.** `--runner claude` enforces code-blindness; `--runner agy` verifies it afterwards.
+2. **The installed critic agent** as a subagent (`frame-judge:frame-critic` as a Claude Code plugin, `frame_critic` in Codex).
 3. **A general-purpose subagent** with the same message.
 
-With 2 and 3, code-blindness rests on the critic's instructions. On Claude Code, the transcript audit in step 7 still catches a critic that peeked. In Cursor, Codex and Antigravity subagents nothing checks it, so say so in your report. Save the subagent's reply, untouched, to `.frame-judge/round-N/review.json`.
+With 2 and 3, save the reply untouched to `.frame-judge/round-N/review.json`. Code-blindness then rests on the critic's instructions; outside Claude Code nothing checks it, so say so in your report. Nothing works? See "When the platform can't do it" in [references/modes.md](references/modes.md).
 
-No subagents and no CLI? See "When the platform can't do it" below.
-
-## 7. Gate
+## 6. Gate
 
 ```bash
 node <skill>/scripts/judge.mjs gate --review .frame-judge/round-N/review.json --reviewer subagent --transcript auto
 ```
-On Claude Code, `--transcript auto` finds the critic subagent's transcript, so the gate counts the images it really opened (not the ones it claims) and voids the review if it touched anything outside the bundle. Elsewhere, leave the flag off; coverage is then self-reported, and the report says so. (`critic-sandbox.mjs` passes its own transcript automatically.)
+`--transcript auto` only on Claude Code: it counts the images the critic really opened and voids a review that read outside its bundle. The gate throws out findings without real evidence, checks every ask in the brief was settled, turns any criterion scored below the bar into a must-fix **lift**, prints the **slop tells** it found by checklist row (`P1`–`P11` pages, `M1`–`M6` motion, `V1`–`V5` video), draws each boxed finding in `round-N/annotated/` (look before you fix), and lists `not_visual` asks for you to check yourself. Then it prints one decision:
 
-The gate decides, not the critic's mood and not you. It:
-- **Rejects** findings that cite artifact IDs that don't exist or that the critic never opened, findings with no evidence, brief quotes that aren't in the brief, and bad severity or confidence values.
-- **Checks coverage:** a pass only counts if the critic opened every image, verified from its transcript where one exists, otherwise from its own `opened` list.
-- **Checks the brief, ask by ask:** the critic must list every explicit ask and constraint in the brief, quoted verbatim and marked `met`, `partial`, `missing`, `contradicted` or `cannot_tell`, with evidence. Quotes that aren't in the brief are dropped. An unmet ask without its own finding becomes a must-fix; a `cannot_tell` ask becomes a verify item (capture it). A pass without this list is sent back. From round 2 on, an ask an earlier critic listed and this one left out counts as `cannot_tell`, not as met.
-- **Holds the quality bar:** any rubric criterion scored below the bar (default 3, see step 0) becomes a must-fix **lift**, `R1-L1`, even when nothing is broken. Its fix is the critic's own `elevate` entry for that criterion: what would raise it, in visual terms, with a boxed frame. A lift resolves itself once a later critic scores that criterion at the bar. Elevate entries for criteria already at the bar are printed as optional upgrades.
-- **Names the slop:** every rubric ends in a slop checklist (`P1`–`P11` for pages, `M1`–`M5` for motion, `V1`–`V5` for video), and the critic tags each hit with its row. The gate prints them on one line, `slop tells: P7 invented proof (R1-F2, major) · …`, so you see which defaults you fell into. Each row says when it isn't slop: a convention doing its job never counts.
-- **Draws the findings for you:** every finding the critic boxed is drawn onto a copy of its frame, plus an enlarged crop, in `round-N/annotated/`. The gate prints the paths under each finding. Look at them before you fix: "the nav icons" is vague, a red box isn't.
-- **Hands back what pixels can't show:** asks the critic marks `not_visual` ("no frameworks", "one HTML file", "loads in under a second") are listed for you. No critic checked them. Check each one yourself, with a command or by reading the file, before you report.
-- **Checks isolation:** with a transcript, any read outside the bundle voids the review (`RERUN_CRITIC`).
-- **Sorts** the rest:
-  - **must-fix**: blocker or major, confidence 0.6 or higher
-  - **verify**: blocker or major below 0.6. Recapture closer; don't blind-fix.
-  - **polish**: minor
-  - **ignored**: nits
-- **Checks** that `CRITIC.md` and the rubrics were not edited, so nobody softened the judge.
-- **Updates** the ledger and prints one decision:
+| Decision | You |
+|---|---|
+| `PASS` | Report (step 8) |
+| `SELF_PASS` | Report, and say it wasn't independent |
+| `REVISE` | Step 7, then a new round |
+| `RETHINK` | Tell the user before rebuilding |
+| `STOP_MAX_ROUNDS` / `STOP_PLATEAU` | Report what's open, ask whether to continue |
+| `RERUN_CRITIC` | Run a fresh critic on the same bundle |
+| `STOP_CRITIC_UNRELIABLE` | Suggest a stronger critic model or a fallback |
 
-| Decision | Meaning | You |
-|---|---|---|
-| `PASS` | No must-fix left, nothing from the brief missing, every scored criterion at the bar | Report (step 9) |
-| `SELF_PASS` | Same, but from a self-review fallback | Report, and say it wasn't independent |
-| `REVISE` | Must-fix items exist | Step 8, then a new round |
-| `RETHINK` | Critic says the approach is wrong at the root | Tell the user before rebuilding |
-| `STOP_MAX_ROUNDS` | Cap hit, still failing | Report what's open, ask whether to continue |
-| `STOP_PLATEAU` | This round resolved nothing | Stop circling. Report, ask |
-| `RERUN_CRITIC` | Review unusable (no JSON, mostly bogus evidence), a pass from a critic that skipped images or skipped the asks list, or a critic that read outside its bundle | Run a fresh critic on the same bundle |
-| `STOP_CRITIC_UNRELIABLE` | Second unusable review | Suggest a stronger critic model or a fallback |
+## 7. Revise
 
-## 8. Revise
-
-Work through the must-fix items by ID, blockers first. Answer every one before the next round:
+Answer every must-fix by ID, blockers first:
 ```bash
 node <skill>/scripts/judge.mjs respond R1-F2 fixed "contact foot planted for 4 frames"
-node <skill>/scripts/judge.mjs respond R1-F4 disputed "gutters are equal on both sides" --evidence crop.png
+node <skill>/scripts/judge.mjs respond R1-F4 disputed "gutters are equal" --evidence crop.png
 node <skill>/scripts/judge.mjs respond R1-F6 wont-fix "user asked for this gradient" --quote "purple to blue gradient"
 ```
-- **`disputed`** needs **visual** evidence, such as a crop or extra frames. It goes into the next bundle and the next critic rules on it. "The CSS says 16px" is not evidence; pixels are.
-- **`wont-fix`** needs a verbatim quote from the brief that the fix would violate.
-- **Fix causes, not captures.** Never change the capture to dodge a finding: no cropping out the broken footer, dropping the mobile viewport, or trimming the clip.
-- **Verify items and critic `requests`:** run `judge.mjs requests`. It turns each one into a capture command: a re-render of the boxed region at 3x (`capture-page --zoom`), a full-frame-rate strip of a time window, or another viewport. `--run` runs them. Add the folders it prints to the next `bundle`, next to your full recapture. A request it can't turn into a command (a state shot) tells you what to add to your actions file.
-- **Lifts:** they're how "fine" becomes "good". Apply the critic's elevate change, not a token tweak; the next critic re-scores the criterion from scratch.
-- **Don't regress** what the critic listed under `keep`.
-- **Polish and nits:** fix polish if it's cheap. Ignore nits unless they're trivial.
+- `disputed` needs **visual** evidence; the next critic rules on it. `wont-fix` needs a verbatim quote from the brief.
+- **Fix causes, not captures.** Never crop out the broken footer, drop a viewport or trim the clip.
+- Verify items and critic requests: `judge.mjs requests` turns them into capture commands (`--run` runs them).
+- Lifts: apply the critic's elevate change, not a token tweak. Don't regress what it listed under `keep`.
 
-Then recapture **everything**, not just the part you touched, because fixes break other things. Then bundle, critic, gate. From round 2 on, `bundle` adds the previous round's frames behind each open must-fix finding (`before-*`), so the critic compares before and after instead of taking your word for it.
+Then recapture **everything**, because fixes break other things, and bundle, critic, gate again.
 
-## 9. Report
+## 8. Report
 
-Lead with the verdict. `judge.mjs status` prints the block for you:
-
-```
-Critic: PASS on round 2 of 3 (subagent, model sonnet, code-blind)
-Brief: 6 of 6 explicit asks met, each checked by the critic against the captures
-Scores (critic, bar 4/5): layout 3→4 · typography 4 · motion 2→4
-Round 1 gut reaction: "The legs scissor like a broken folding chair."
-Fixed: R1-F1 foot sliding · R1-F2 hero text clipped at 390px · R1-F5 unrequested testimonials removed
-Open: R2-F3 (minor) nav icon sits 2px low
-Disputed: R1-F4, upheld by the critic, fixed in round 2
-```
-
-- If it didn't pass, say so first and list what's still open.
-- Never describe your own output as great, smooth, polished, clean or pixel-perfect. Quote the critic.
-- If the block has a "Not visual" line, those asks were outside what the critic can see. For each one, say how you checked it ("no framework: `index.html` loads no scripts but its own"), or that you didn't. Never fold them into the critic's count.
-- If the review wasn't independent (self-review), or ran on a different model than the user chose, say so.
-
-## When the platform can't do it
-
-Step 6 covers the normal cases: the sandbox, then a subagent. When neither exists, or the subagent can't run on the model the user chose, use the first of these that works, and tell the user which one you used:
-
-1. **Subagent on the default model.** The platform can't choose per subagent; say so.
-2. **Another headless critic.** `codex exec` (or any CLI agent that can read images) started inside the bundle folder; gate with `--reviewer headless`. The command is in platforms.md.
-3. **Human relay** (also how chat apps such as claude.ai and ChatGPT Chat work). `bundle` also writes `packet.md`. The user pastes it and the images into any fresh chat with a vision-capable model, then hands you the JSON. Run `gate --reviewer human`.
-4. **Self-review**, last resort. Re-read nothing from the project and play the critic from the bundle alone. `gate --reviewer self` can only ever return `SELF_PASS`, and your report must say the work wasn't independently reviewed.
-5. **No vision at all.** You can't judge visuals. Say so, hand over the captures, and let a human look.
+Lead with the verdict; `judge.mjs status` prints the block (verdict, asks met, scores, gut reaction, fixed, open, disputed).
+- If it didn't pass, say so first and list what's open.
+- Never call your own output great, smooth, polished, clean or pixel-perfect. Quote the critic.
+- For each "Not visual" ask, say how you checked it, or that you didn't.
+- Say so if the review wasn't independent, or ran on a different model than the user chose.
 
 ## Files
 
 | File | When |
 |---|---|
-| [references/craft.md](references/craft.md) | Before building (the section for your medium) |
-| [references/capture.md](references/capture.md) | Capture setup, states files, frame-exact animation, HTML to video, ffmpeg recipes |
-| [references/platforms.md](references/platforms.md) | Spawning the critic, the model question and fallbacks, per platform |
-| `scripts/judge.mjs` | doctor, init, brief, set, scout, avoid, pick, pick-gate, bundle, gate, requests, respond, status |
-| [references/pick-brief.md](references/pick-brief.md), `references/pick.schema.json` | The blind pick's instructions and output format. The critic reads them itself. |
-| `bench/run.mjs` (repo only, not installed) | Seeded-defect benchmark: known planted problems plus clean controls, through the real pipeline. Measures what the critic catches. |
-| `scripts/capture-page.mjs`, `scripts/cdp.mjs` | Page capture: Playwright, or an installed Chrome/Edge over DevTools |
-| `scripts/critic-sandbox.mjs`, `scripts/critic-guard.mjs` | The sandboxed critic (claude or agy), and the guard pinned to the claude critic |
-| `scripts/install.mjs` | Installs the skill and critic agents for every app on the machine; `--zip` builds the chat-app upload |
-| [references/scout-brief.md](references/scout-brief.md), [references/model-scout-brief.md](references/model-scout-brief.md) | The two scouts' instructions (unslop mode). The scouts read them themselves. |
-| [references/critic-brief.md](references/critic-brief.md) | Copied into every bundle as `CRITIC.md`. Don't edit it to go easier on yourself; the gate checks it. |
-| `references/rubric-*.md` | What the critic scores. Copied into bundles automatically. |
-| [references/review.schema.json](references/review.schema.json) | The critic's output format, usable with `--json-schema` / `--output-schema` |
-| `agents/` | Critic agent definitions for Claude Code, Cursor, Codex and Antigravity |
+| `references/craft-page.md`, `craft-motion.md`, `craft-video.md` | Before building, the one for your medium |
+| `references/capture.md` | Capture options, states files, HTML to video, ffmpeg |
+| `references/platforms.md` | Spawning the critic per app |
+| `references/modes.md` | Unslop mode, the blind pick, fallbacks |
+| `references/critic-brief.md`, `rubric-*.md`, `review.schema.json` | The critic's instructions, criteria and output. Copied into bundles; the gate checks they weren't edited. |
+| `references/scout-brief.md`, `model-scout-brief.md`, `pick-brief.md` | Read by the scouts and the pick critic themselves |
+| `scripts/` | `judge.mjs` (doctor, init, brief, set, scout, avoid, pick, pick-gate, bundle, gate, requests, respond, status), capture, the sandboxed critic, install |
+| `bench/run.mjs` (repo only) | Seeded-defect benchmark through the real pipeline |
