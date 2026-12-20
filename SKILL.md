@@ -4,7 +4,7 @@ description: Command-only. Runs only when the user invokes it by name (/frame-ju
 license: Apache-2.0
 compatibility: "Needs Node 18+ and ffmpeg. Page capture uses Playwright, or with Node 22+ an installed Chrome, Edge or Chromium (no install). Critic: a fresh subagent (Claude Code, Cursor, Codex, ChatGPT desktop, Antigravity) or a sandboxed claude / agy process. Chat apps (claude.ai, ChatGPT web) use relay mode."
 metadata:
-  version: "0.10.0"
+  version: "1.0.0"
 ---
 
 # frame-judge
