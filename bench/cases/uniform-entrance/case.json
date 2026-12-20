@@ -1,0 +1,14 @@
+{
+  "kind": "motion",
+  "brief": "A sales dashboard for a small online shop that animates in when it opens: a header with the shop name, four stat cards (orders, revenue, visitors, refunds) and a sales chart.",
+  "animate": 2200,
+  "selector": "#stage",
+  "viewports": "960x600",
+  "defects": [
+    {
+      "id": "one-entrance",
+      "patterns": ["M1", "M2"],
+      "text": "same (entrance|animation|fade|motion|move|treatment)|identical|uniform|every (element|item|piece)|all (the )?elements|lockstep|nothing leads|no hierarch|monoton|mechanical stagger|evenly (stepped|spaced) stagger|one-size"
+    }
+  ]
+}

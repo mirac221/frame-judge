@@ -71,3 +71,15 @@ Red flags:
 - Steady frame rate.
 - Crisp edges and text.
 - No tearing, banding, z-fighting, objects clipping through each other, or compression smear.
+
+## Slop checklist: motion
+
+Same rules as for pages: a row counts only when it's visible in the strips, trails, paths or curves, the brief didn't ask for it, and it's a default rather than a choice. File each hit with `pattern` set to the row's id, and name the element and the time in `at`.
+
+| id | The tell | Not slop when | Criterion · severity |
+|---|---|---|---|
+| `M1` | **One entrance for everything:** every element (headings, cards, charts, even labels) fades up the same distance, with the same duration and an evenly stepped stagger, so nothing leads | A set of equal items (list rows, a grid of thumbnails) staggering in, while the rest of the screen arrives differently | purpose · major if it's the whole screen, else minor |
+| `M2` | **One curve, one duration:** every move shares the same easing and length, big panel and small icon alike, or everything moves at constant speed | Tiny UI where the moves really are the same size | timing · minor, major with linear on physical motion |
+| `M3` | **Pop-in:** something appears or vanishes between two frames with no transition while the things around it animate, or the layout jumps when it lands | A hard cut the brief asks for | continuity · major |
+| `M4` | **Perpetual idle motion:** decoration that floats, pulses, bobs or shimmers forever and competes with the content | The brief asks for an attention pulse, or it's a loading indicator | purpose · minor, major if it pulls the eye off the main action |
+| `M5` | **Bounce on everything:** overshoot on text, modals and panels that have no weight to carry | Playful brief, or one deliberate spring on a primary action | easing · minor |

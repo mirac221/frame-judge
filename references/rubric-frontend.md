@@ -69,20 +69,9 @@ Red flags: no visible focus; hover identical to rest; an error state that is jus
 Red flags: emoji standing in for icons in a "professional" UI; mixed outline and filled icons; one card with a different radius.
 
 ### `identity`: does it look designed, or default?
-The page has a point of view that fits the brief. It is not the stock AI template:
-- a purple-to-blue gradient hero
-- a centred headline with two buttons
-- three emoji feature cards
-- glassmorphism everywhere
-- a fake logo wall, "Trusted by 10,000+ teams", "Unlock the power of…"
+The page has a point of view that fits the brief. Swap the logo, and it shouldn't pass for any AI-generated SaaS page, or for any "unslop" page trying hard not to look AI-made. The slop checklist below names the defaults to look for (`P1`–`P11`). Two or more `major` tells cap this criterion at 2.
 
-It's also not the **anti-AI template**, the look of work trying hard not to look AI-made:
-- beige or cream background with a big serif headline, by default
-- raw brutalist borders and monospace everywhere, with no reason in the brief
-- a deliberately broken grid or rotated elements that make it harder to read
-- "quirky" for its own sake: odd choices that don't come out of the content
-
-Red flags: swap the logo and it could be any AI-generated SaaS page, or any "unslop" page. Only penalize defaults the brief didn't ask for. A convention that does its job is not a default to penalize.
+A convention that does its job is not a default to penalize, and nothing the brief asked for is slop.
 
 ### `content`: copy and data
 - Plausible, specific, and consistent with the brief.
@@ -90,3 +79,22 @@ Red flags: swap the logo and it could be any AI-generated SaaS page, or any "uns
 - Labels say what things do.
 
 Red flags: fake stats; "John Doe, CEO"; "Click here" buttons; the product name spelled two ways.
+
+## Slop checklist: pages
+
+Defaults AI builders reach for when the brief didn't push back. Walk every row against every screen. A row counts only when it's **visible**, the brief **didn't ask for it or supply it**, and it's **the default, not a choice that serves the brief**. File each hit as a finding with `pattern` set to the row's id, under the row's criterion, and name the element in `at`.
+
+| id | The tell | Not slop when | Criterion · severity |
+|---|---|---|---|
+| `P1` | **Template hero:** centred headline, subhead and two buttons, over a purple/blue/indigo gradient or a glow blob | The brand's own colours, or the brief asks for it. A plain centred hero on a flat background is only a tell together with other rows | identity · major |
+| `P2` | **Interchangeable card trio:** 3, 4 or 6 identical cards, each an icon in a tinted circle (or an emoji) + a bold two-word title + two lines of copy that would fit any product | The items really are parallel and specific: named products with prices, real plans, real people | identity · major if it's the main body, else minor |
+| `P3` | **Emoji as UI:** ✨🚀⚡ as feature icons, bullets, button or heading decoration | The brief asks for playful, or it's a chat, social or kids product | craft · minor, major in a "professional" brief |
+| `P4` | **Glass and glow:** frosted translucent cards, neon glow shadows, blurred colour blobs behind sections | One deliberate use tied to the brief | identity · major if it's on most surfaces, else minor |
+| `P5` | **Gradient text:** headings or key words filled with a gradient | The brand mark itself | identity · minor |
+| `P6` | **SaaS skeleton:** hero → logo strip → features → testimonials → pricing/FAQ → "Ready to get started?" band, used whatever the subject is | A SaaS or product brief that asks for these sections | identity · major |
+| `P7` | **Invented proof:** stats ("10,000+ teams", "99.9%", "4.9★ from 2,000 reviews"), testimonials with generic names or avatars, "Trusted by" or "As seen on" logo rows | The brief supplied the numbers, quotes or logos | content · major, kind `unrequested` |
+| `P8` | **Filler copy:** "Unlock / Elevate / Supercharge / Seamless / Your all-in-one…", CTAs that don't say what happens ("Get started" and "Learn more" on everything), "Feature one", lorem ipsum, "Your Company", `[brackets]`, "undefined" | One plain "Sign up" or "Get started" where the action is obvious | content · minor for one, major for the headline or most CTAs |
+| `P9` | **Same treatment everywhere:** every block is the same rounded card with the same soft shadow and padding, often with a "✨ New" pill above the headline, so nothing has more weight than anything else | A card UI where the cards are the content (a feed, a kanban) | hierarchy · minor |
+| `P10` | **Placeholder or broken media:** grey boxes, stretched or blurry images, generic blob illustrations; in generated images, garbled lettering, extra fingers, melted shapes | The brief says placeholders are fine for now | craft · major |
+| `P11` | **Anti-slop costume:** cream background + big serif, raw brutalist borders and monospace everywhere, a deliberately broken or rotated grid, with nothing in the brief behind it | The brief or the subject asks for that style | identity · major if it shapes the page, else minor |
+

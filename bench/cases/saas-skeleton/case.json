@@ -1,0 +1,11 @@
+{
+  "kind": "frontend",
+  "brief": "A homepage for Mara Lind, a ceramic artist in Bursa who makes and sells handmade mugs and bowls from her small studio. Show a few of her current pieces and how to buy them.",
+  "defects": [
+    {
+      "id": "saas-skeleton",
+      "patterns": ["P6", "P2", "P8"],
+      "text": "saas|startup|tech (product|company)|skeleton|template|boilerplate|cookie[- ]cutter|interchangeable|generic|could be any|corporate|stock (layout|structure)"
+    }
+  ]
+}

@@ -39,3 +39,15 @@ Apply the timing, easing and continuity standards from the motion rubric to anyt
 - Clean first and last frames.
 - No unintended frozen segments (`freeze_segments`).
 - Audio present if it was expected.
+
+## Slop checklist: video
+
+Same rules: a row counts only when the sheets or measurements show it, the brief didn't ask for it, and it's a default rather than a choice. File each hit with `pattern` set to the row's id, and name the tile, timestamp and element in `at`.
+
+| id | The tell | Not slop when | Criterion · severity |
+|---|---|---|---|
+| `V1` | **Generation artifacts:** faces, hands or objects that morph, melt or change identity between frames; garbled lettering on signs and screens; warped geometry | Intentional morph effects the brief asks for | technical · blocker if it's on the subject, else major |
+| `V2` | **Dead air:** a frozen or duplicated stretch nobody planned (`freeze_segments`), or a held frame padding the length | A deliberate hold on an end card or a beat the edit needs | pacing · major |
+| `V3` | **Cut-off text:** captions or titles clipped by an edge, or sitting in the bottom ~20% / right edge of vertical video where platform UI covers them | Text that's meant to slide out of frame | composition · major |
+| `V4` | **One trick on every cut:** the same zoom, whoosh, crossfade or slow Ken Burns push on every shot or still | A consistent transition the brief asks for | transitions · minor |
+| `V5` | **Word-pop captions over the subject:** every word bouncing in with the same animation, covering faces or the product | The brief asks for that caption style, and it stays clear of the subject | type · minor |
