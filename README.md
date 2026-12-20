@@ -75,7 +75,7 @@ Catching defects only gets you to "not broken". 0.7 pushes the work up from ther
 - **Automatic checks, drawn on the frame.** Low text contrast, touch targets under 44 px, cut-off text and content past the screen edge are boxed on overlay images. Measured from the page; the critic decides what matters.
 - **Boxes, not vague directions.** Findings come with a box. Your AI gets it drawn on the frame and a close-up; the next critic gets a fresh close-up of the same spot.
 - **Requests that run.** When the critic asks for a closer look, `judge.mjs requests --run` re-renders that region at 3x or cuts that moment at full frame rate.
-- **A benchmark.** `bench/run.mjs` runs pages with planted problems (overflow, low contrast, a dropped ask, a banned gradient, tiny tap targets, linear easing, a one-frame jump) plus clean controls through the real pipeline, and reports what got caught and what false alarms the controls drew.
+- **A benchmark.** `bench/run.mjs` runs pages with planted problems (overflow, low contrast, a dropped ask, a banned gradient, tiny tap targets, linear easing, a one-frame jump, invented reviews, a SaaS template on a craft shop, one fade-up for everything) plus clean controls through the real pipeline, and reports what got caught and what false alarms the controls drew.
 
 Also fixed: on phone viewports, a page wider than the screen used to report 0 px of overflow and skip its lower screens, because Chrome quietly widened the layout. Now the overflow is measured against the real screen, and screens the page can't scroll to are reported.
 
@@ -98,6 +98,7 @@ Example: `/frame-judge make me a dark landing page with a walking robot mascot`
 
 - **The model question:** your AI asks once which model the critic should use, on agents that support it (Claude Code, Codex). Cheaper or sharper, your call.
 - **"Do you want it unsloppy?"** (experimental): before building, your AI asks whether to run unslop mode. If you say yes, two scouts search the web in parallel. One finds how AIs in general get your kind of request wrong. The other finds what *the builder's own model* tends to make, compares it with other models, and lists the over-correction traps: what "avoiding AI slop" turns into when it's done by flipping defaults (beige and a serif, forced brutalism, broken grids for nothing). The builder designs around both, and the critic flags slop and over-correction alike. It costs more tokens, which is why it's opt-in.
+- **Slop gets named:** the critic walks a slop checklist on every run, unslop mode or not: the template hero, the interchangeable card trio, invented stats and testimonials, filler CTAs, one fade-up for everything, perpetual floating decoration, morphing generated video and more. Each row says when it's *not* slop, so a convention that does its job doesn't get flagged, and every hit names the frame and the element.
 - **Everything gets checked:** phone, tablet and desktop; hover and error states; the whole animation as timestamped frame strips. Strips are sampled (12 fps by default), with every frame shown around any sudden jump or stall it detects.
 - **A verdict, not "looks great!":** you get the critic's verdict, what got fixed, and what's still open.
 - **No endless loops:** at most 3 review rounds.
@@ -198,9 +199,9 @@ references/
   scout-brief.md         the slop scout's instructions (unslop mode)
   model-scout-brief.md   the model scout's instructions (unslop mode)
   pick-brief.md          the blind pick's instructions (pick.schema.json is its answer format)
-  rubric-frontend.md     layout, type, colour, responsive, states, AI-template tells
-  rubric-motion.md       timing, easing, arcs, continuity, weight, walk cycles
-  rubric-video.md        structure, pacing, composition, transitions, delivery
+  rubric-frontend.md     layout, type, colour, responsive, states, and the page slop checklist
+  rubric-motion.md       timing, easing, arcs, continuity, weight, walk cycles, motion slop
+  rubric-video.md        structure, pacing, composition, transitions, delivery, video slop
   review.schema.json     the critic's answer format
   platforms.md           running the critic on each agent, and the fallbacks
   capture.md             capture options, frame-exact animation, HTML to video

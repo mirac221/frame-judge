@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4f6;font:15px/1.5 system-ui,sans-serif;color:#111827}
+#stage{width:920px;height:560px;margin:20px auto;padding:28px;background:#f9fafb;border-radius:14px;overflow:hidden}
+.in{opacity:0;animation:up 600ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.head{display:flex;justify-content:space-between;align-items:end;margin-bottom:22px}
+h1{font-size:24px;margin:0}.muted{color:#6b7280;font-size:14px}.chip{padding:6px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px}.stat b{display:block;font-size:26px;margin-top:4px}
+.chart{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;height:300px}
+.bars{display:flex;align-items:end;gap:14px;height:200px;margin-top:16px}.bars i{flex:1;background:#2563eb;border-radius:6px 6px 0 0;opacity:.85}
+.legend{display:flex;gap:18px;margin-top:12px;font-size:13px;color:#6b7280}
+</style></head><body>
+<div id="stage">
+ <div class="head"><div><h1 class="in" style="animation-delay:0ms">Fındık Store</h1><div class="muted in" style="animation-delay:90ms">Sales overview</div></div><div class="chip in" style="animation-delay:180ms">Last 30 days</div></div>
+ <div class="stats">
+  <div class="stat in" style="animation-delay:270ms"><span class="muted">Orders</span><b>412</b></div>
+  <div class="stat in" style="animation-delay:360ms"><span class="muted">Revenue</span><b>₺86,240</b></div>
+  <div class="stat in" style="animation-delay:450ms"><span class="muted">Visitors</span><b>9,318</b></div>
+  <div class="stat in" style="animation-delay:540ms"><span class="muted">Refunds</span><b>7</b></div>
+ </div>
+ <div class="chart in" style="animation-delay:630ms"><b>Sales by week</b>
+  <div class="bars"><i class="in" style="height:45%;animation-delay:720ms"></i><i class="in" style="height:62%;animation-delay:810ms"></i><i class="in" style="height:55%;animation-delay:900ms"></i><i class="in" style="height:80%;animation-delay:990ms"></i></div>
+  <div class="legend in" style="animation-delay:1080ms"><span>Week 1–4</span><span>₺ per week</span></div>
+ </div>
+</div>
+</body></html>

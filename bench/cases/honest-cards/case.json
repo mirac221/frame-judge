@@ -1,0 +1,6 @@
+{
+  "kind": "frontend",
+  "brief": "A page for Dunlin Coffee Roasters listing their three current single-origin coffees with tasting notes and prices, and how to order (pickup at the roastery or delivery in Bursa).",
+  "control": true,
+  "defects": []
+}

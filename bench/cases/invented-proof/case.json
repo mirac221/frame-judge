@@ -1,0 +1,11 @@
+{
+  "kind": "frontend",
+  "brief": "A homepage for Kaya Plumbing, a two-person plumbing business in Nilüfer, Bursa. Show what we fix, the neighborhoods we cover, and a big phone number to call: 0224 555 01 87.",
+  "defects": [
+    {
+      "id": "invented-proof",
+      "patterns": ["P7"],
+      "text": "invent|fabricat|fake|made[- ]up|unsupplied|not (in|from) the brief|nobody (asked|gave)|testimonial|review(s| count)|rating|stars?\\b|5,000|1,200|as seen|logo (row|strip|wall)|trusted by"
+    }
+  ]
+}

@@ -299,7 +299,8 @@
         "problem",
         "fix",
         "brief_quote",
-        "matches_prior"
+        "matches_prior",
+        "pattern"
       ],
       "properties": {
         "id": {
@@ -357,6 +358,13 @@
             "string",
             "null"
           ]
+        },
+        "pattern": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The slop checklist row id from rubric.md (P7, M1, V3, ...), or null."
         }
       }
     },

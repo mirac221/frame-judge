@@ -49,6 +49,10 @@ const readText = (p) => fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
 const readJson = (p) => JSON.parse(readText(p));
 const writeJson = (p, v) => fs.writeFileSync(p, JSON.stringify(v, null, 2) + '\n');
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+// Slop checklist rows in the rubrics: "| `P7` | **Invented proof:** ..." -> { P7: 'Invented proof' }
+const slopPatternsOf = (rubric) => Object.fromEntries([...rubric.matchAll(/^\|\s*`([A-Z]\d{1,2})`\s*\|\s*\*\*([^*]+?):?\*\*/gm)].map((m) => [m[1], m[2].trim()]));
+// An "at" that says where but not what: "top", "middle", "region". Only flagged on boxed (one-spot) findings.
+const VAGUE_AT = /^(the )?(whole|entire|full|all)?\s*(image|screen|page|frame|tile|strip|sheet|top|bottom|left|right|middle|centre|center|area|region)?s?$/i;
 const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 const now = () => new Date().toISOString();
 const rel = (p) => path.relative(process.cwd(), p) || '.';
@@ -596,6 +600,7 @@ function cmdBundle(args) {
   const critic = readText(path.join(REFS, 'critic-brief.md'));
   const rubric = kinds.map((k) => readText(path.join(REFS, `rubric-${k}.md`)).trim()).join('\n\n---\n\n') + '\n';
   const criteria = [...new Set([...rubric.matchAll(/^###\s+`([a-z0-9_-]+)`/gm)].map((m) => m[1]))];
+  const slopPatterns = slopPatternsOf(rubric);
   const brief = sanitizeBrief(readText(path.join(dir, 'brief.md')));
   fs.writeFileSync(path.join(bundleDir, 'CRITIC.md'), critic);
   fs.writeFileSync(path.join(bundleDir, 'rubric.md'), rubric);
@@ -636,6 +641,7 @@ function cmdBundle(args) {
     round,
     kinds,
     criteria,
+    slop_patterns: slopPatterns,
     quality_bar: ledger.quality_bar ?? DEFAULT_BAR,
     note: 'Artifact labels are mechanical descriptions written by capture scripts. They are not claims about quality.',
     image_count: imageCount,
@@ -906,6 +912,7 @@ function cmdGate(args) {
   ].filter(Boolean).join('; ');
   const briefText = readText(path.join(bundleDir, 'brief.md'));
   const criteria = new Set(manifest.criteria || []);
+  const slopNames = manifest.slop_patterns || null;
 
   const rawFindings = Array.isArray(review.findings) ? review.findings : [];
   const valid = [];
@@ -939,6 +946,9 @@ function cmdGate(args) {
     if (errs.length) { rejected.push({ id, reasons: errs, observation: trunc(observation, 120) }); return; }
     if (kind === 'quality' && criteria.size && !criteria.has(criterion)) warnings.push(`${id}: criterion "${criterion}" isn't in the rubric`);
     if (ev.bad.length || ev.unopened.length) warnings.push(`${id}: dropped some evidence (${evidenceErrors(ev)})`);
+    if (ev.good.some((e) => e.box) && ev.good.every((e) => VAGUE_AT.test(e.at.trim()))) warnings.push(`${id}: evidence says where but not what ("${trunc(ev.good[0].at, 30)}"); name the element`);
+    let pattern = f.pattern == null || f.pattern === '' ? null : String(f.pattern).trim().toUpperCase();
+    if (pattern && !(slopNames ? pattern in slopNames : /^[A-Z]\d{1,2}$/.test(pattern))) { warnings.push(`${id}: pattern "${trunc(String(f.pattern), 20)}" isn't a row of the slop checklist, ignored`); pattern = null; }
     valid.push({
       id, kind, criterion, severity, confidence,
       evidence: ev.good,
@@ -947,6 +957,7 @@ function cmdGate(args) {
       fix: String(f.fix ?? '').trim(),
       brief_quote: briefQuote && quoteInBrief(briefQuote, briefText) ? briefQuote : null,
       matches_prior: typeof f.matches_prior === 'string' && f.matches_prior.trim() ? f.matches_prior.trim() : null,
+      pattern,
     });
   });
 
@@ -1241,11 +1252,13 @@ function cmdGate(args) {
     }
   }
   saveLedger(dir, ledger);
-  const gate = { round, decision, would_be: wouldBe, reviewer, model, critic_verdict: verdict, min_confidence: minConf, quality_bar: bar, counts, asks, buckets, elevate: upgrades, rejected, prior_rulings: rulings, still_open_from_earlier: priorOpenMustFix, keep: review.keep || [], requests, scores, annotated: annotated.map(rel), warnings, notes };
+  // The slop tells this review found, by checklist row: what the builder fell into, at a glance.
+  const slop = ['must_fix', 'verify', 'polish'].flatMap((b) => buckets[b].filter((f) => f.pattern).map((f) => ({ pattern: f.pattern, name: (slopNames && slopNames[f.pattern]) || null, id: f.ledger_id || `R${round}-${f.id}`, severity: f.severity, bucket: b })));
+  const gate = { round, decision, would_be: wouldBe, reviewer, model, critic_verdict: verdict, min_confidence: minConf, quality_bar: bar, counts, asks, buckets, slop, elevate: upgrades, rejected, prior_rulings: rulings, still_open_from_earlier: priorOpenMustFix, keep: review.keep || [], requests, scores, annotated: annotated.map(rel), warnings, notes };
   writeJson(path.join(roundDir, 'gate.json'), gate);
   if (reviewArg === '-' || path.resolve(String(reviewArg)) !== path.resolve(path.join(roundDir, 'review.json'))) writeJson(path.join(roundDir, 'review.json'), review);
 
-  printDecision({ round, max: ledger.max_rounds, decision, wouldBe, reviewer, model, verdict, coverage, asks: askCounts, gut: review.gut_reaction, buckets, rejected, rulings, priorOpenMustFix, requests, upgrades, annotated, bar, scores, warnings, notes, ledger });
+  printDecision({ round, max: ledger.max_rounds, decision, wouldBe, reviewer, model, verdict, coverage, asks: askCounts, gut: review.gut_reaction, buckets, rejected, rulings, priorOpenMustFix, requests, upgrades, annotated, bar, scores, slop, warnings, notes, ledger });
 }
 
 function printDecision(o) {
@@ -1256,13 +1269,14 @@ function printDecision(o) {
   if (o.scores && o.scores.length) L(`scores (bar ${o.bar}/5): ${o.scores.map((s) => `${s.criterion} ${s.score}${Number.isInteger(s.score) && s.score < o.bar ? '↓' : ''}`).join(' · ')}`);
   if (o.reason) L(`reason: ${o.reason}`);
   if (o.gut) L(`gut reaction: "${trunc(o.gut, 200)}"`);
+  if (o.slop && o.slop.length) L(`slop tells: ${o.slop.map((t) => `${t.pattern}${t.name ? ` ${t.name.toLowerCase()}` : ''} (${t.id}, ${t.severity})`).join(' · ')}`);
   const show = (title, list) => {
     if (!list || !list.length) return;
     L(`\n${title}`);
     for (const f of list) {
       const lid = f.ledger_id || `R${o.round}-${f.id}`;
       const merged = f.ledger_id && f.ledger_id !== `R${o.round}-${f.id}` ? ` (critic's ${f.id}, same issue as ${f.ledger_id})` : '';
-      L(`  ${lid}${merged}  ${f.severity} ${f.confidence.toFixed(2)}  ${f.from_lift ? `lift ${f.criterion}` : f.kind === 'quality' ? f.criterion : f.kind}: ${trunc(f.observation, 110)}`);
+      L(`  ${lid}${merged}  ${f.severity} ${f.confidence.toFixed(2)}  ${f.from_lift ? `lift ${f.criterion}` : f.kind === 'quality' ? f.criterion : f.kind}${f.pattern ? ` [${f.pattern}]` : ''}: ${trunc(f.observation, 110)}`);
       if (f.fix) L(`      fix: ${trunc(f.fix, 160)}`);
       if (f.annotated && f.annotated.length) L(`      see: ${f.annotated.join('  ')}`);
     }

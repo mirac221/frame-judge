@@ -4,7 +4,7 @@ description: Command-only. Runs only when the user invokes it by name (/frame-ju
 license: Apache-2.0
 compatibility: "Needs Node 18+ and ffmpeg. Page capture uses Playwright, or with Node 22+ an installed Chrome, Edge or Chromium (no install). Critic: a fresh subagent (Claude Code, Cursor, Codex, ChatGPT desktop, Antigravity) or a sandboxed claude / agy process. Chat apps (claude.ai, ChatGPT web) use relay mode."
 metadata:
-  version: "0.8.0"
+  version: "0.9.0"
 ---
 
 # frame-judge
@@ -102,7 +102,7 @@ If unslop is on, read `.frame-judge/avoid.md` first, then the "Unslop without th
 - Keep conventions that do a job. Spend boldness on one idea that comes from the brief, and get the rest right quietly.
 - Anything the user explicitly asked for beats the list.
 
-Before building, read the section of [references/craft.md](references/craft.md) for your medium, once per session. It covers what critics flag most: spacing, type, AI-template tells, easing, walk cycles, video pacing.
+Before building, read the section of [references/craft.md](references/craft.md) for your medium, once per session. It covers what critics flag most: spacing, type, easing, walk cycles, video pacing, and points to the slop checklist the critic uses.
 
 For anything animated, make time an explicit input: a timeline you can seek, or a `window.frameJudgeSeek(ms)` hook. That makes capture frame-exact, and it turns HTML into video for free.
 
@@ -224,6 +224,7 @@ The gate decides, not the critic's mood and not you. It:
 - **Checks coverage:** a pass only counts if the critic opened every image, verified from its transcript where one exists, otherwise from its own `opened` list.
 - **Checks the brief, ask by ask:** the critic must list every explicit ask and constraint in the brief, quoted verbatim and marked `met`, `partial`, `missing`, `contradicted` or `cannot_tell`, with evidence. Quotes that aren't in the brief are dropped. An unmet ask without its own finding becomes a must-fix; a `cannot_tell` ask becomes a verify item (capture it). A pass without this list is sent back. From round 2 on, an ask an earlier critic listed and this one left out counts as `cannot_tell`, not as met.
 - **Holds the quality bar:** any rubric criterion scored below the bar (default 3, see step 0) becomes a must-fix **lift**, `R1-L1`, even when nothing is broken. Its fix is the critic's own `elevate` entry for that criterion: what would raise it, in visual terms, with a boxed frame. A lift resolves itself once a later critic scores that criterion at the bar. Elevate entries for criteria already at the bar are printed as optional upgrades.
+- **Names the slop:** every rubric ends in a slop checklist (`P1`–`P11` for pages, `M1`–`M5` for motion, `V1`–`V5` for video), and the critic tags each hit with its row. The gate prints them on one line, `slop tells: P7 invented proof (R1-F2, major) · …`, so you see which defaults you fell into. Each row says when it isn't slop: a convention doing its job never counts.
 - **Draws the findings for you:** every finding the critic boxed is drawn onto a copy of its frame, plus an enlarged crop, in `round-N/annotated/`. The gate prints the paths under each finding. Look at them before you fix: "the nav icons" is vague, a red box isn't.
 - **Hands back what pixels can't show:** asks the critic marks `not_visual` ("no frameworks", "one HTML file", "loads in under a second") are listed for you. No critic checked them. Check each one yourself, with a command or by reading the file, before you report.
 - **Checks isolation:** with a transcript, any read outside the bundle voids the review (`RERUN_CRITIC`).

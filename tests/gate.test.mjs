@@ -333,3 +333,34 @@ test('unslop: lists can arrive one at a time and merge', () => {
   assert.match(second.out, /6 patterns/);
   s.done();
 });
+
+test('slop: the checklist ids reach the manifest, a finding keeps its pattern, and the gate lists the tells', () => {
+  const s = session();
+  const m = JSON.parse(fs.readFileSync(path.join(s.state, 'round-1', 'bundle', 'manifest.json'), 'utf8'));
+  assert.equal(m.slop_patterns.P7, 'Invented proof');
+  assert.ok(Object.keys(m.slop_patterns).length >= 10 && !('M1' in m.slop_patterns), 'only the rows for this bundle\'s kinds');
+  const r = s.gate(review({ verdict: 'revise', findings: [
+    finding({ id: 'F1', kind: 'unrequested', criterion: 'content', pattern: 'p7', evidence: [{ artifact: 'desktop-1', at: 'below the hero, the "Trusted by 10,000+ teams" logo row', box: [0, 0.5, 1, 0.1] }] }),
+    finding({ id: 'F2', pattern: 'Z9', evidence: [{ artifact: 'mobile-1', at: 'top', box: [0, 0, 1, 0.1] }] }),
+  ] }));
+  assert.match(r.out, /slop tells: P7 invented proof \(R1-F1, major\)/);
+  assert.match(r.out, /R1-F1\s+major 0\.90\s+unrequested \[P7\]/);
+  const g = JSON.parse(fs.readFileSync(path.join(s.state, 'round-1', 'gate.json'), 'utf8'));
+  assert.deepEqual(g.slop.map((t) => t.pattern), ['P7']);
+  assert.equal(g.buckets.must_fix.find((f) => f.id === 'F2').pattern, null);
+  assert.ok(g.warnings.some((w) => /F2: pattern "Z9" isn't a row of the slop checklist/.test(w)));
+  assert.ok(g.warnings.some((w) => /F2: evidence says where but not what/.test(w)), 'a boxed spot needs its element named');
+  assert.ok(!g.warnings.some((w) => /F1: evidence says where/.test(w)));
+  s.done();
+});
+
+test('slop: a motion bundle carries the motion rows next to the page rows', () => {
+  const s = session();
+  assert.equal(s.judge('init', '--brief', BRIEF, '--kind', 'frontend,motion', '--force').code, 0);
+  assert.equal(s.judge('bundle', 'cap').code, 0);
+  const dirs = fs.readdirSync(s.state).filter((d) => /^round-\d+$/.test(d)).sort();
+  const m = JSON.parse(fs.readFileSync(path.join(s.state, dirs[dirs.length - 1], 'bundle', 'manifest.json'), 'utf8'));
+  assert.equal(m.slop_patterns.M1, 'One entrance for everything');
+  assert.equal(m.slop_patterns.P1, 'Template hero');
+  s.done();
+});

@@ -8,6 +8,10 @@
 //   node bench/run.mjs --dry                 capture and bundle only (no critic, no model usage)
 //   node bench/run.mjs --score               re-score the last run without running anything
 //
+// No claude or agy CLI signed in? Run --dry, give each bundle's critic message to a fresh subagent, save its
+// reply as round-1/review.json, run "judge.mjs gate --dir <case>/.frame-judge --review ... --reviewer subagent",
+// then --score.
+//
 // The critic runs use your Claude plan (or agy's quota): about one critic review per case.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -79,10 +83,11 @@ function score(name) {
   const strong = [...g.buckets.must_fix, ...g.buckets.verify];
   const weak = [...g.buckets.polish, ...(g.elevate || []).map((e) => ({ criterion: e.criterion, observation: e.change, problem: e.why }))];
   const unmet = (g.asks || []).filter((a) => !['met', 'not_visual'].includes(a.status)).map((a) => ({ kind: 'missing', brief_quote: a.quote, observation: a.note }));
+  // A planted defect is caught by a finding on its slop checklist row, or by one whose words match.
   const hit = (d, list) => list.some((f) => {
-    const re = new RegExp(d.text, 'i');
+    if (d.patterns && d.patterns.includes(f.pattern)) return true;
     const kindOk = !d.kinds || d.kinds.includes(f.kind);
-    return kindOk && re.test(textOf(f));
+    return kindOk && new RegExp(d.text, 'i').test(textOf(f));
   });
   const defects = c.defects.map((d) => ({ id: d.id, result: hit(d, [...strong, ...unmet]) ? 'caught' : hit(d, weak) ? 'weak' : 'missed' }));
   return {

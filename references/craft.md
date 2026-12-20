@@ -48,15 +48,7 @@ Read the section for your medium before building. None of this replaces the crit
 - No layout shift on load.
 
 **Tells that scream "AI made this"**
-Avoid these unless the brief asks for them:
-- a purple-to-blue gradient hero with a centred headline and two buttons
-- three identical feature cards with emoji icons
-- glassmorphism and glow on everything
-- "Trusted by 10,000+ teams" and a grey logo wall
-- "Unlock / Elevate / Supercharge your workflow"
-- gradient text on every heading
-- a dark navy background with neon accents by default
-- an animation on every element as it scrolls in
+The critic walks a slop checklist for every medium: the tables at the end of [rubric-frontend.md](rubric-frontend.md), [rubric-motion.md](rubric-motion.md) and [rubric-video.md](rubric-video.md). Skim the one for your medium before building. Each row says when it isn't slop, so a convention that does its job is safe.
 
 **Unslop without the opposite: keep it satisfying**
 Slop isn't a list of banned shapes. It's a choice nobody made: the default that came out because nothing in the brief pushed back. So the fix isn't the opposite shape, it's making the choice on purpose.
