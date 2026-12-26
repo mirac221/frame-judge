@@ -1682,10 +1682,12 @@ function cmdPickGate(args) {
 async function cmdDoctor() {
   const { spawnSync } = await import('node:child_process');
   const { createRequire } = await import('node:module');
+  const { resolveCli } = await import(new URL('./cli.mjs', import.meta.url).href);
   const L = (s = '') => console.log(s);
   const run = (bin, a, shell = false) => {
+    const [file, pre] = resolveCli(bin);
     const r = shell ? spawnSync(`${bin} ${a.join(' ')}`, { encoding: 'utf8', shell: true, windowsHide: true, timeout: 20000 })
-      : spawnSync(bin, a, { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+      : spawnSync(file, [...pre, ...a], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
     const out = `${r.stdout || ''}${r.stderr || ''}`.trim();
     return r.error || r.status !== 0 || /not recognized|command not found/i.test(out) ? null : out.split('\n')[0];
   };

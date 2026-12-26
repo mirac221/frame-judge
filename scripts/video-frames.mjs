@@ -40,7 +40,7 @@ const one = (v) => (Array.isArray(v) ? v[v.length - 1] : v);
 const fx = (n, d = 3) => Number(Number(n).toFixed(d));
 const tail = (s) => String(s || '').trim().split('\n').slice(-3).join(' | ');
 const vf = (...parts) => parts.filter(Boolean).join(',');
-const run = (bin, args) => spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+const run = (bin, args) => spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
 
 function parseArgs(argv) {
   const out = { _: [] };

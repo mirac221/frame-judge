@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveCli } from './cli.mjs';
 
 const HELP = `critic-sandbox.mjs [--runner claude|agy] [--model sonnet] [--max-turns 40] [--dir .frame-judge] [--pick]
 
@@ -68,7 +69,7 @@ const message = pick
   : `You are the frame critic. Your bundle is ${sandboxBundle}. Read ${path.join(sandboxBundle, 'CRITIC.md')} and follow it exactly. Open nothing outside that folder. Reply with the review JSON only.`;
 const attempt = (entry.attempts || 0) + 1;
 const transcript = path.join(roundDir, `critic-sandbox.attempt-${attempt}.jsonl`);
-const claudeBin = [process.env.FRAME_JUDGE_CLAUDE, process.env.CLAUDE_CODE_EXECPATH].filter(Boolean).find((p) => fs.existsSync(p)) || 'claude';
+const [claudeBin, claudePre] = resolveCli([process.env.FRAME_JUDGE_CLAUDE, process.env.CLAUDE_CODE_EXECPATH].filter(Boolean).find((p) => fs.existsSync(p)) || 'claude');
 
 function gateNow(reviewText, label) {
   const reviewPath = path.join(roundDir, pick ? 'pick.json' : 'review.json');
@@ -81,7 +82,7 @@ function gateNow(reviewText, label) {
     '--model', label,
     '--transcript', transcript,
     '--transcript-bundle', sandboxBundle,
-  ], { stdio: 'inherit' });
+  ], { stdio: 'inherit', windowsHide: true });
   process.exit(gate.status ?? 1);
 }
 
@@ -91,7 +92,8 @@ if (runner === 'agy') {
   const agyArgs = ['-p', agyMessage, ...(model && model !== 'inherit' ? ['--model', model] : []), '--mode', 'plan',
     '--output-format', 'stream-json', '--json-schema', path.join(SCRIPTS, '..', 'references', pick ? 'pick.schema.json' : 'review.schema.json'), '--print-timeout', '900s'];
   console.log(`critic-sandbox: ${pick ? 'blind pick' : `round ${entry.round}`}, agy model ${model}, private bundle copy in ${sandbox}`);
-  const run = spawnSync(process.env.FRAME_JUDGE_AGY || 'agy', agyArgs, { cwd: sandboxBundle, encoding: 'utf8', maxBuffer: 1 << 30, timeout: 20 * 60 * 1000, windowsHide: true });
+  const [agyBin, agyPre] = resolveCli(process.env.FRAME_JUDGE_AGY || 'agy');
+  const run = spawnSync(agyBin, [...agyPre, ...agyArgs], { cwd: sandboxBundle, encoding: 'utf8', maxBuffer: 1 << 30, timeout: 20 * 60 * 1000, windowsHide: true });
   if (run.error) { fs.rmSync(sandbox, { recursive: true, force: true }); die(run.error.code === 'ENOENT' ? 'the agy CLI is not on PATH' : run.error.message); }
   // Turn agy's tool steps into the tool_use records the gate audits: reads become Read with the path.
   const lines = [];
@@ -134,7 +136,7 @@ const cliArgs = [
 ];
 
 console.log(`critic-sandbox: ${pick ? 'blind pick' : `round ${entry.round}`}, model ${model}, private bundle copy in ${sandbox}`);
-const run = spawnSync(claudeBin, cliArgs, { cwd: sandboxBundle, encoding: 'utf8', maxBuffer: 1 << 30, timeout: 30 * 60 * 1000 });
+const run = spawnSync(claudeBin, [...claudePre, ...cliArgs], { cwd: sandboxBundle, encoding: 'utf8', maxBuffer: 1 << 30, timeout: 30 * 60 * 1000, windowsHide: true });
 if (run.error) {
   fs.rmSync(sandbox, { recursive: true, force: true });
   die(run.error.code === 'ENOENT' ? 'the claude CLI is not on PATH' : run.error.message);

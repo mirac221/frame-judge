@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveCli } from '../scripts/cli.mjs';
 
 const JUDGE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'judge.mjs');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -363,4 +364,18 @@ test('slop: a motion bundle carries the motion rows next to the page rows', () =
   assert.equal(m.slop_patterns.M1, 'One entrance for everything');
   assert.equal(m.slop_patterns.P1, 'Template hero');
   s.done();
+});
+
+test('Windows: an npm-installed CLI is a .cmd shim, and gets started through what it points to', { skip: process.platform !== 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shim-'));
+  const js = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+  fs.mkdirSync(path.dirname(js), { recursive: true });
+  fs.writeFileSync(js, 'console.log("2.0.0 (Claude Code)")');
+  fs.writeFileSync(path.join(dir, 'claude.cmd'), '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n"%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n');
+  for (const [file, pre] of [resolveCli('claude', [dir]), resolveCli(path.join(dir, 'claude.cmd'))]) {
+    assert.deepEqual([file, pre], [process.execPath, [js]]);
+    assert.match(spawnSync(file, [...pre, '--version'], { encoding: 'utf8' }).stdout, /Claude Code/);
+  }
+  assert.deepEqual(resolveCli('nope', [dir]), ['nope', []]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

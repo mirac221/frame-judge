@@ -88,7 +88,7 @@ function loadPlaywright() {
   const local = tryFrom(path.join(process.cwd(), 'noop.js')) || tryFrom(fileURLToPath(import.meta.url));
   if (local) return local;
   try {
-    const root = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const root = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();
     return tryFrom(path.join(root, 'noop.js'));
   } catch { return null; }
 }
@@ -781,7 +781,7 @@ async function renderMotionViews(browser, out, { tracks, times, fps, frameSize, 
 }
 
 function hasFfmpeg() {
-  const r = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' });
+  const r = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8', windowsHide: true });
   return !r.error && r.status === 0;
 }
 
@@ -882,7 +882,7 @@ async function captureAnimation(browser, vp, o, cap) {
       '-i', path.join(framesDir, 'frame-%05d.png'),
       '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2:color=white',
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-preset', 'medium', '-movflags', '+faststart', mp4,
-    ], { encoding: 'utf8' });
+    ], { encoding: 'utf8', windowsHide: true });
     encoded = r.status === 0;
     if (!encoded) console.warn(`capture-page: ffmpeg encode failed: ${String(r.stderr).trim().split('\n').pop()}`);
   } else {
