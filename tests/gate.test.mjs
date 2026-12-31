@@ -366,6 +366,37 @@ test('slop: a motion bundle carries the motion rows next to the page rows', () =
   s.done();
 });
 
+test('kinds: every medium has a rubric with criteria and its own slop rows, and a craft guide', () => {
+  const s = session();
+  const all = { frontend: 'P1', graphic: 'S1', motion: 'M1', video: 'V1', '3d': 'D1', game: 'G1' };
+  for (const [kind, row] of Object.entries(all)) {
+    assert.equal(s.judge('init', '--brief', BRIEF, '--kind', kind, '--force').code, 0, kind);
+    assert.equal(s.judge('bundle', 'cap').code, 0, kind);
+    const dir = fs.readdirSync(s.state).filter((d) => /^round-\d+$/.test(d)).sort().pop();
+    const m = JSON.parse(fs.readFileSync(path.join(s.state, dir, 'bundle', 'manifest.json'), 'utf8'));
+    assert.deepEqual(m.kinds, [kind]);
+    assert.ok(m.criteria.includes('fidelity') && m.criteria.length >= 6, `${kind}: ${m.criteria}`);
+    assert.ok(row in m.slop_patterns, `${kind} has ${row}`);
+    for (const other of Object.values(all)) if (other !== row) assert.ok(!(other in m.slop_patterns), `${kind} doesn't carry ${other}`);
+    const craft = path.join(path.dirname(JUDGE), '..', 'references', `craft-${kind === 'frontend' ? 'page' : kind}.md`);
+    assert.ok(fs.existsSync(craft), craft);
+  }
+  s.done();
+});
+
+test('kinds: a game clip brings the motion rubric along through its capture hint', () => {
+  const s = session();
+  const cap = path.join(s.root, 'cap', 'capture.json');
+  fs.writeFileSync(cap, JSON.stringify({ tool: 'video-frames', kind_hint: ['game', 'motion'], measurements: {}, artifacts: [{ id: 'strip-1', file: 'desktop-1.png', type: 'filmstrip', shows: 'frames' }] }));
+  assert.equal(s.judge('init', '--brief', BRIEF, '--force').code, 0);
+  assert.equal(s.judge('bundle', 'cap').code, 0);
+  const dir = fs.readdirSync(s.state).filter((d) => /^round-\d+$/.test(d)).sort().pop();
+  const m = JSON.parse(fs.readFileSync(path.join(s.state, dir, 'bundle', 'manifest.json'), 'utf8'));
+  assert.deepEqual(m.kinds, ['motion', 'game']);
+  assert.ok(m.criteria.includes('character') && m.criteria.includes('impact'));
+  s.done();
+});
+
 test('Windows: an npm-installed CLI is a .cmd shim, and gets started through what it points to', { skip: process.platform !== 'win32' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shim-'));
   const js = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');

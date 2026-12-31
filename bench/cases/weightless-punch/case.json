@@ -1,0 +1,11 @@
+{
+  "kind": "game,motion",
+  "brief": "A heavy punch for my blocky fighting game. The red fighter hits the training dummy hard.",
+  "animate": 1600,
+  "selector": "#stage",
+  "viewports": "760x420",
+  "defects": [
+    { "id": "no-impact", "patterns": ["G2"], "text": "no (reaction|recoil|hold|impact|contact)|does(n't| not) (react|move|recoil|flinch)|without (a )?(reaction|impact|hold)|weightless|passes through|never (reacts|moves|lands)", "criteria": ["impact", "weight"] },
+    { "id": "puppet", "patterns": ["G1", "M2", "M6"], "text": "torso (stays|never|does)|only the arm|no (wind-?up|anticipation|follow-?through)|constant|linear|stiff", "criteria": ["impact", "weight", "easing", "timing", "character"] }
+  ]
+}

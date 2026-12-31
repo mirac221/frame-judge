@@ -99,6 +99,38 @@ Notes:
 - **Not controlled:** `<video>` elements, animated GIFs, timers inside Web Workers, and scroll-driven CSS animations. Capture those with scroll actions or a real recording.
 - **Duration:** capture the whole thing, loops included. Make it at least one full cycle plus a few frames, so the critic can see the seam.
 
+## Games and engines
+
+The critic needs what the player sees, so capture the running game, not the editor. Use the engine's own capture where there is one:
+
+| Engine | Stills | Clips |
+|---|---|---|
+| Browser game (three.js, Phaser, Babylon) | `capture-page.mjs --actions` | `capture-page.mjs --animate`, or a screen recording if it needs real input |
+| Roblox Studio | Studio MCP `screen_capture` | Studio MCP `video_capture` in a playtest: it returns the file's path |
+| Godot 4 | a screenshot from the running game | `godot --path <project> --write-movie out.avi` |
+| Unity, Unreal | the engine's screenshot tool | Unity Recorder, Unreal's Movie Render Queue |
+| Blender | render the camera views | render a turntable |
+| Anything else | OS screenshot | OBS, or ffmpeg (`ddagrab` on Windows, `avfoundation` on macOS, `x11grab` on Linux/X11) |
+
+Screen recording captures whatever is on the screen: ask the user first, and record only the game window or region.
+
+**What to capture**
+- **An action** (attack, jump, emote, reload): a clip from the gameplay camera, repeated two or three times, and a clip or stills from the side.
+- **A loop** (idle, walk, run): at least two full cycles.
+- **HUD and menus:** stills over the brightest and the darkest scene, on a phone-sized view too if it ships there.
+- **A level:** the first view a player gets, two more along the route, and one from above.
+- **A 3D model:** front, back, both sides, three-quarter, and the real viewing distance.
+
+Then cut views for the critic. Fast actions need every frame:
+```bash
+node <skill>/scripts/video-frames.mjs punch.mp4 --out .frame-judge/cap/punch --as game --motion 0.4-1.4 --motion-fps source
+```
+`--as game` brings the game and motion rubrics; `--as 3d` is for turntables.
+
+## Stills you already have
+
+`bundle` takes image files directly: `judge.mjs bundle logo.png logo-32.png`. The file name becomes the artifact id, so name what it is (`logo-32px`, `side-contact`), never how good it is. Auto-detect can't tell a poster or a 3D render from a page, so set the kind yourself: `init --kind graphic`, `--kind 3d`, `--kind game`, or a mix such as `game,frontend` for a game menu.
+
 ## HTML to video
 
 The same pipeline renders videos:
@@ -120,7 +152,7 @@ node <skill>/scripts/video-frames.mjs <video> --out <dir> [options]
 
 | Option | Default | What |
 |---|---|---|
-| `--as video\|motion` | `video` | Picks the rubric kind hint, and the default keyframe count (4, or 2 for motion) |
+| `--as video\|motion\|game\|3d` | `video` | Picks the rubric kind hint (`game` adds motion too), and the default keyframe count (4, or 2 for motion) |
 | `--overview N` | `16` | Tiles in the contact sheet; `0` skips it |
 | `--keyframes N` | 4 / 2 | Full-resolution single frames, long edge capped at 1568 px |
 | `--motion a-b` | whole clip if ≤ 6 s | Window in seconds to cut into filmstrips plus a motion trail. Repeatable. |

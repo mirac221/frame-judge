@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 
 const HELP = `video-frames.mjs <video> --out <dir> [options]
 
-  --as video|motion     rubric hint (motion also defaults to 2 keyframes instead of 4)
+  --as video|motion|game|3d   rubric hint (motion also defaults to 2 keyframes instead of 4;
+                        game brings the motion rubric along)
   --overview 16         tiles in the contact sheet (0 skips it)
   --keyframes N         full-detail single frames, long edge capped at 1568px
   --motion a-b          seconds to cut into filmstrips + a motion trail; repeatable
@@ -303,7 +304,8 @@ if (args.help || !args._[0]) { console.log(HELP); process.exit(args.help ? 0 : 1
 const input = path.resolve(String(args._[0]));
 if (!exists(input)) die(`not found: ${args._[0]}`);
 const as = String(one(args.as) || 'video');
-if (!['video', 'motion'].includes(as)) die('--as must be video or motion');
+const HINTS = { video: 'video', motion: 'motion', game: ['game', 'motion'], '3d': '3d' };
+if (!Object.hasOwn(HINTS, as)) die(`--as must be one of ${Object.keys(HINTS).join(', ')}`);
 const int = (v, fallback, min) => {
   if (v === undefined || v === true) return fallback;
   const n = parseInt(one(v), 10);
@@ -342,7 +344,7 @@ const cap = {
   tool: 'video-frames',
   version: 1,
   source: input,
-  kind_hint: as,
+  kind_hint: HINTS[as],
   created_at: new Date().toISOString(),
   measurements: {},
   artifacts: [],

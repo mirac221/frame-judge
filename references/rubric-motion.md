@@ -46,16 +46,24 @@ Red flags: an element teleporting between neighbouring tiles; a loop that visibl
 Red flags: objects stopping dead; floating with no reason; stretch that changes the volume; a big move with no wind-up and no settle, so it feels weightless.
 
 ### `character`: bodies (characters and creatures only)
+
+**Read the rig first**, from the frames, because it decides what counts as a defect:
+- **Jointed limbs** (you can see elbows and knees): everything below applies.
+- **One-piece limbs** (each arm and leg is a single rigid block: Roblox R6, Minecraft-like, toy and many low-poly bodies): there is no knee or elbow to bend. Straight legs, a scissoring stride, and limbs that slide a little out of or into their sockets to reach, crouch or clear the ground are how these bodies are animated, not defects. Judge what they can do: torso lean, twist and drop, big readable arcs, contact, timing and overlap.
+- **Checking for foot slide:** follow the edge that touches the ground, not the middle of the foot. A foot rolls from heel to toe, so its middle travels less than the ground does, most of all on a block foot. It's a slide when the touching edge itself drifts.
+- **Creatures and machines:** judge weight, contact and order of movement. Don't expect a human gait.
+
 - Walk and run cycles have readable key poses: contact, down, passing, up.
 - Feet stay planted during contact, with no sliding.
-- Knees and elbows bend the right way, and limb lengths stay constant.
+- Knees and elbows, where the rig has them, bend the right way, and limb lengths stay constant.
 - Hips and shoulders counter-rotate, and arms swing opposite to the legs.
 - The body bobs: lowest at down, highest at up. Head and hands travel on arcs.
 
 Red flags:
 - sliding feet (smeared feet in the trail)
-- legs pivoting like scissors from a single hip point
-- detached or stretching limbs
+- jointed legs that never bend, pivoting like scissors from a single hip point
+- a limb that stretches, or that hangs in the air with a clear gap to the body while the pose is held
+- a foot sinking through the ground
 - the arm and leg on the same side moving together
 - no vertical bob
 

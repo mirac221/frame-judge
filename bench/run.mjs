@@ -47,13 +47,13 @@ function runCase(name) {
   fs.mkdirSync(dir, { recursive: true });
   const state = path.join(dir, '.frame-judge');
   const pagePath = path.join(CASES, name, 'page.html');
-  must(node('judge.mjs', ['init', '--dir', state, '--brief', c.brief, '--kind', c.kind === 'motion' ? 'motion' : 'frontend', '--critic-model', model, '--bar', bar], dir), 'init');
+  must(node('judge.mjs', ['init', '--dir', state, '--brief', c.brief, '--kind', c.kind || 'frontend', '--critic-model', model, '--bar', bar], dir), 'init');
   const sources = [];
-  if (c.kind === 'motion') {
+  if (c.animate) {
     const anim = path.join(dir, 'cap', 'anim');
     must(node('capture-page.mjs', [pagePath, '--out', anim, '--animate', String(c.animate || 2000), '--fps', '30', ...(c.selector ? ['--selector', c.selector] : []), ...(c.viewports ? ['--viewports', c.viewports] : [])], dir), 'animation capture');
     const views = path.join(dir, 'cap', 'views');
-    must(node('video-frames.mjs', [path.join(anim, 'animation.mp4'), '--out', views, '--as', 'motion'], dir), 'video-frames');
+    must(node('video-frames.mjs', [path.join(anim, 'animation.mp4'), '--out', views, '--as', /game/.test(c.kind) ? 'game' : 'motion'], dir), 'video-frames');
     sources.push(anim, views);
   } else {
     const pg = path.join(dir, 'cap', 'page');

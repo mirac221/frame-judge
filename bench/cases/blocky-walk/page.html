@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blocky walk</title><style>
+*{box-sizing:border-box}body{margin:0;background:#cfe6f5}
+#stage{position:relative;width:720px;height:380px;margin:20px;overflow:hidden;background:linear-gradient(#bfe0f3,#e9f5fb)}
+#ground{position:absolute;left:0;right:0;top:310px;bottom:0;background:#6fae5c}
+.tile{position:absolute;top:0;width:43px;height:70px;background:#64a152}
+.part{position:absolute;left:0;top:0;border-radius:4px}
+</style></head><body>
+<div id="stage"><div id="ground"></div></div>
+<script>
+// One-piece limbs: a leg is a 50×100 block that turns at the hip and slides in its socket.
+const stage = document.getElementById('stage'), ground = document.getElementById('ground');
+const L = 100, HALF = 25, REACH = 0.42, STEP = 0.5, GROUND = 310, X = 340;
+const D = L * Math.sin(REACH) - HALF * Math.cos(REACH) + HALF; // ground covered by half a stance
+const SPEED = 2 * D / STEP;
+const part = (w, h, color, z) => { const e = document.createElement('div'); e.className = 'part'; e.style.cssText = `width:${w}px;height:${h}px;background:${color};z-index:${z}`; stage.append(e); return e; };
+const P = {
+  farArm: part(44, 96, '#c99a3f', 1), farLeg: part(48, 100, '#244a7d', 2), nearLeg: part(48, 100, '#2f62a6', 3),
+  torso: part(52, 102, '#d9483b', 4), head: part(58, 58, '#f0c05a', 5), nearArm: part(44, 96, '#f0c05a', 6),
+};
+const eye = document.createElement('div'); eye.style.cssText = 'position:absolute;right:9px;top:18px;width:6px;height:13px;border-radius:3px;background:#222'; P.head.append(eye);
+const tiles = Array.from({ length: 12 }, () => { const t = document.createElement('div'); t.className = 'tile'; ground.append(t); return t; });
+// Place a block by its top-centre pivot, turned by a (radians, + = forward), with d px of slide along itself.
+const place = (e, x, y, a, w, d = 0) => { e.style.transformOrigin = `${w / 2}px 0`; e.style.transform = `translate(${x - w / 2}px,${y}px) rotate(${-a}rad) translateY(${d}px)`; };
+const low = (a) => L * Math.cos(a) + HALF * Math.abs(Math.sin(a));
+// Stance: the heel edge, then the toe edge, stays exactly on one spot of the moving ground.
+function stance(p) {
+  const heel = p < 0.5, want = heel ? (D - HALF) - p * 2 * D : HALF - (p - 0.5) * 2 * D;
+  let a = heel ? 0 : -REACH, b = heel ? REACH : 0;
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; (L * Math.sin(m) + (heel ? -HALF : HALF) * Math.cos(m) < want) ? a = m : b = m; }
+  return (a + b) / 2;
+}
+const smooth = (p) => p * p * (3 - 2 * p);
+function draw(ms) {
+  const t = ms / 1000, n = Math.floor(t / STEP), p = t / STEP - n, near = n % 2 === 0, w = Math.PI * t / STEP;
+  const st = stance(p), sw = -REACH + 2 * REACH * smooth(p);
+  const H = low(st) - 4 - 5 * Math.cos(2 * Math.PI * (p - 0.12)); // lowest just after contact, highest just after passing
+  const hip = GROUND - H, lift = Math.max(0, low(sw) - H + 13 * Math.sin(Math.PI * p));
+  const S = near ? P.nearLeg : P.farLeg, W = near ? P.farLeg : P.nearLeg;
+  place(S, X, hip - (low(st) - H), st, 48); place(W, X, hip - lift, sw, 48);
+  const lean = 0.07 + 0.025 * Math.cos(2 * w - 0.5), sx = X + Math.sin(lean) * 100, sy = hip - Math.cos(lean) * 100;
+  P.torso.style.transformOrigin = '26px 100px'; P.torso.style.transform = `translate(${X - 26}px,${hip - 100}px) rotate(${lean}rad)`;
+  place(P.nearArm, sx, sy + 3, -0.5 * Math.cos(w - 0.28), 44); place(P.farArm, sx, sy + 3, 0.5 * Math.cos(w - 0.28), 44);
+  P.head.style.transformOrigin = '29px 58px'; P.head.style.transform = `translate(${sx - 29}px,${sy - 58}px) rotate(${0.03 * Math.cos(2 * w - 1.2)}rad)`;
+  tiles.forEach((e, i) => { const span = 12 * 86; e.style.left = `${((i * 86 - SPEED * t) % span + span) % span - 86}px`; });
+}
+window.frameJudgeSeek = draw;
+draw(0);
+if (!new URLSearchParams(location.search).has('still')) { const t0 = performance.now(); const loop = () => { draw((performance.now() - t0) % 2000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>
+</body></html>
