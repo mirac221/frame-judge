@@ -1,0 +1,9 @@
+{
+  "kind": "motion",
+  "brief": "A walk cycle for my blocky game character. Each arm and leg is one solid block, like Roblox R6. Side view, looping, on scrolling ground.",
+  "animate": 2000,
+  "selector": "#stage",
+  "viewports": "760x420",
+  "control": true,
+  "defects": []
+}

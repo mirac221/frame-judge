@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const HELP = `judge.mjs <command> [options]   (state lives in ./.frame-judge, or --dir / FRAME_JUDGE_DIR)
 
-  init     --brief "..." | --brief-file <file|->  [--kind frontend,motion,video] [--ref image]...
+  init     --brief "..." | --brief-file <file|->  [--kind frontend,graphic,motion,video,3d,game] [--ref image]...
            [--max-rounds 3] [--min-confidence 0.6] [--bar 3] [--critic-model alias] [--unslop] [--force]
   brief    [--add "the user's exact words"]
   set      critic-model | max-rounds | min-confidence | bar | kind | unslop  <value>
@@ -27,7 +27,7 @@ const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const REFS = path.join(SKILL_DIR, 'references');
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.mkv', '.m4v']);
-const KINDS = ['frontend', 'motion', 'video'];
+const KINDS = ['frontend', 'graphic', 'motion', 'video', '3d', 'game'];
 const SEVERITY = ['blocker', 'major', 'minor', 'nit'];
 const FINDING_KIND = ['quality', 'missing', 'contradicts', 'unrequested'];
 const PRIOR_STATUS = ['resolved', 'still_open', 'regressed', 'cannot_tell'];
@@ -496,7 +496,7 @@ function cmdBundle(args) {
       const capPath = path.join(abs, 'capture.json');
       if (exists(capPath)) {
         const cap = readJson(capPath);
-        if (cap.kind_hint) kindHints.add(cap.kind_hint);
+        for (const k of [].concat(cap.kind_hint || [])) kindHints.add(k);
         const label = path.basename(abs);
         if (cap.measurements && Object.keys(cap.measurements).length) measurements[label] = cap.measurements;
         const origin = { dir: abs, tool: cap.tool || null, source: cap.url || cap.source || null, artifacts: {} };
@@ -1529,7 +1529,7 @@ function cmdPick(args) {
       const capPath = path.join(d, 'capture.json');
       if (!exists(capPath)) { for (const f of walk(d)) addLoose(f); continue; }
       const cap = readJson(capPath);
-      if (cap.kind_hint) kindHints.add(cap.kind_hint);
+      for (const k of [].concat(cap.kind_hint || [])) kindHints.add(k);
       if (cap.measurements && Object.keys(cap.measurements).length) measurements[`${label}/capture-${di + 1}`] = cap.measurements;
       for (const a of cap.artifacts || []) if (a.type !== 'video') add(path.resolve(d, a.file), a);
     }

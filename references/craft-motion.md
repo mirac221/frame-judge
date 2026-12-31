@@ -75,6 +75,7 @@ The part critics catch most: a stick figure that moves is not a walk.
 - **Planted feet:** the contact foot doesn't slide. Walking in place on scrolling ground, it moves exactly with the ground.
 - **Counter-motion:** arms swing opposite the legs; shoulders counter-rotate against hips.
 - **Joints:** knees bend forward, limb lengths never change, heads and hands travel on arcs. Hair, clothes and tails lag a few frames.
+- **One-piece limbs** (Roblox R6, Minecraft-like bodies with no elbows or knees): act with the torso. Lean it, twist it, drop it. Swing the limbs wide, and slide them a little in their sockets for reach, for a crouch, or to lift the passing foot off the ground.
 - **Rigging in CSS or SVG:** nest hip → thigh → shin → foot with each `transform-origin` at the joint, rotate children relative to parents, and keyframe foot positions (or solve the knee) so feet stay planted. Pure rotation keyframes almost always slide.
 
 ## 7. Don't guess: look it up

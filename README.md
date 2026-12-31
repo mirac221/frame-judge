@@ -1,6 +1,6 @@
 # frame-judge
 
-**Your AI keeps calling its own websites, animations and videos "great". frame-judge makes it prove it.**
+**Your AI keeps calling its own websites, animations, videos, games and graphics "great". frame-judge makes it prove it.**
 
 Your AI builds the work and renders it. Then a second AI, the critic, judges only what's actually on screen, against what you asked for. It never sees the code, and it never hears the builder's opinion. Every complaint has to point at a real frame. Nothing gets called done until the critic passes it.
 
@@ -100,6 +100,7 @@ Example: `/frame-judge make me a dark landing page with a walking robot mascot`
 - **"Do you want it unsloppy?"** (experimental): before building, your AI asks whether to run unslop mode. If you say yes, two scouts search the web in parallel. One finds how AIs in general get your kind of request wrong. The other finds what *the builder's own model* tends to make, compares it with other models, and lists the over-correction traps: what "avoiding AI slop" turns into when it's done by flipping defaults (beige and a serif, forced brutalism, broken grids for nothing). The builder designs around both, and the critic flags slop and over-correction alike. It costs more tokens, which is why it's opt-in.
 - **Slop gets named:** the critic walks a slop checklist on every run, unslop mode or not: the template hero, the interchangeable card trio, invented stats and testimonials, filler CTAs, one fade-up for everything, perpetual floating decoration, morphing generated video and more. Each row says when it's *not* slop, so a convention that does its job doesn't get flagged, and every hit names the frame and the element.
 - **It teaches, not just judges:** before building, your AI reads a short guide for its medium. The motion guide is built from real animator sources (Thomas & Johnston's twelve principles, Richard Williams' walk timings, NN/g and Val Head on durations, Material 3 easing, Apple's motion guidelines), and tells your AI to look up reference timing for specific actions instead of guessing. The page guide shows how to pull one distinctive idea out of your request instead of reaching for a template.
+- **It knows what it's looking at:** separate rubrics for pages, motion, video, games, 3D and still graphics, picked per job. A blocky game character with no knees isn't marked down for stiff legs, and a logo gets checked at 16 px.
 - **Animation gets measured:** for every moving element, the capture reports its easing shape, duration, overshoot, wind-up and whether it stops dead, and flags a screen where everything moves the same way. The critic cites those numbers instead of eyeballing filmstrips.
 - **Everything gets checked:** phone, tablet and desktop; hover and error states; the whole animation as timestamped frame strips. Strips are sampled (12 fps by default), with every frame shown around any sudden jump or stall it detects.
 - **A verdict, not "looks great!":** you get the critic's verdict, what got fixed, and what's still open.
@@ -183,7 +184,7 @@ Copy-Item "$HOME\.claude\skills\frame-judge\agents\claude-code\frame-critic.md" 
 | The critic skips half your request | It must list every explicit ask from your words, quoted verbatim, with a status and a frame. Made-up quotes are dropped; unmet asks become must-fix items; a pass without the list is sent back. From round 2 on, an ask an earlier critic listed can't quietly drop off the list. |
 | Part of your request isn't visual at all | "No frameworks" or "one HTML file" can't be judged from pixels, and a code-blind critic can't open the code. It marks those not visual, and your AI has to check them itself and say in its report that the critic didn't. |
 | The critic only criticizes | Every criticism needs evidence. A pass is a legitimate verdict, and the critic must name what works so fixes don't break it. |
-| "Good" is subjective | Written rubrics for websites, motion and video, with 1–5 scores and named red flags: foot sliding, linear easing, AI-template tells, and more. |
+| "Good" is subjective | Written rubrics for websites, motion, video, games, 3D and graphics, with 1–5 scores and named red flags: foot sliding, linear easing, AI-template tells, and more. |
 | The critic makes things up | A finding has to cite a frame it actually opened, or quote your request word for word. Otherwise it's thrown out. Unsure findings get a closer capture, not a blind fix. |
 | The critic skims | A pass only counts if the critic opened every image. On Claude Code that's checked against the critic's actual file reads in its transcript, so claiming it looked doesn't work. Elsewhere it's the critic's own list. |
 | Short glitches hide between sampled frames | The video tool scans every source frame for sudden jumps and stalls and adds full-rate strips around them. `--motion-fps source` shows every frame everywhere. |
@@ -204,12 +205,18 @@ references/
   rubric-frontend.md     layout, type, colour, responsive, states, and the page slop checklist
   rubric-motion.md       timing, easing, arcs, continuity, weight, walk cycles, motion slop
   rubric-video.md        structure, pacing, composition, transitions, delivery, video slop
+  rubric-game.md         readability, impact, camera, HUD, effects, levels, game slop
+  rubric-3d.md           silhouette, construction, scale, materials, lighting, 3D slop
+  rubric-graphic.md      logos, posters, thumbnails, slides, charts, and their slop
   review.schema.json     the critic's answer format
   platforms.md           running the critic on each agent, and the fallbacks
-  capture.md             capture options, frame-exact animation, HTML to video
+  capture.md             capture options, frame-exact animation, games and engines, HTML to video
   craft-page.md          how to make a page look good and get a distinctive idea from the brief
   craft-motion.md        how to animate so it feels alive: principles, real timings and easing, sourced
   craft-video.md         format, safe areas, pacing, HTML to video
+  craft-game.md          camera, rigs, hit timing, effects, HUD sizes, spaces, sourced
+  craft-3d.md            silhouette first, joins, materials, light, capture angles
+  craft-graphic.md       design for the size it's seen at: logos, thumbnails, slides, charts
   modes.md               unslop mode, the blind pick, fallbacks (read only when used)
 scripts/
   capture-page.mjs       screenshots per device and state, audit overlays, region close-ups, frame-exact

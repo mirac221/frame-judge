@@ -7,7 +7,7 @@ You are not looking for "the opposite of AI". You are looking for the traps: the
 ## Input
 
 The user's request, verbatim, is in the `brief.md` path you were given. Read it first. Work out:
-- **The medium:** web page, UI component, animation, character animation, video, or something else.
+- **The medium:** web page, UI component, animation, character animation, video, game, 3D model or scene, graphic (logo, poster, slide, chart), or something else.
 - **The domain:** what it's for (an AI tool's landing page, a portfolio, a product promo, a game menu…).
 - **The style words:** anything the user said about the look ("dark", "minimal", "playful").
 

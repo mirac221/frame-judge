@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punch</title><style>
+*{box-sizing:border-box}body{margin:0;background:#dfe5ea}
+#stage{position:relative;width:720px;height:380px;margin:20px;overflow:hidden;background:linear-gradient(#cfd9e2,#eef2f5)}
+.b{position:absolute;border-radius:4px}
+#floor{left:0;right:0;top:310px;bottom:0;background:#8b97a3;border-radius:0}
+#arm{left:262px;top:112px;width:44px;height:96px;background:#f0c05a;transform-origin:22px 10px;animation:punch 800ms linear infinite alternate}
+@keyframes punch{from{transform:rotate(0)}to{transform:rotate(-90deg)}}
+</style></head><body>
+<div id="stage">
+  <div class="b" id="floor"></div>
+  <div class="b" style="left:260px;top:210px;width:48px;height:100px;background:#2f62a6"></div>
+  <div class="b" style="left:258px;top:108px;width:52px;height:102px;background:#d9483b"></div>
+  <div class="b" style="left:255px;top:50px;width:58px;height:58px;background:#f0c05a"></div>
+  <div class="b" style="left:368px;top:210px;width:48px;height:100px;background:#7a5a3c"></div>
+  <div class="b" style="left:366px;top:108px;width:52px;height:102px;background:#b98a5b"></div>
+  <div class="b" style="left:363px;top:50px;width:58px;height:58px;background:#d9b283"></div>
+  <div class="b" id="arm"></div>
+</div>
+</body></html>
